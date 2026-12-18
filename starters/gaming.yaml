@@ -1,0 +1,155 @@
+# yaml-language-server: $schema=../schema/disco-seed.schema.json
+#
+# Disco Seed starter: Gaming community
+#
+# A general-purpose server for a gaming group. New joiners can read the Info
+# category; give someone the Member role and they see everything else.
+#
+# Don't edit this file to customise your server. Make your own file instead:
+#
+#   version: 1
+#   extends: starters/gaming.yaml
+#   server:
+#     name: My Squad
+#
+# Items in your file are matched to items here by name: matching items are
+# merged (your values win), new items are added, and `remove: true` drops one.
+version: 1
+
+server:
+  name: Gaming Community
+  verification_level: low # none | low | medium | high | very_high
+  default_notifications: mentions # all | mentions
+  explicit_content_filter: all_members
+  system_channel: welcome # where Discord posts join messages
+  afk_channel: AFK
+  afk_timeout: 300 # seconds: 60, 300, 900, 1800 or 3600
+
+# Roles, highest first. A role can only manage roles listed below it.
+roles:
+  - name: Admin
+    color: "#e74c3c"
+    hoist: true # show separately in the member list
+    permissions: [administrator]
+
+  - name: Mod
+    color: "#3498db"
+    hoist: true
+    permissions:
+      - preset:member
+      - kick_members
+      - ban_members
+      - manage_messages
+      - moderate_members # timeouts
+      - mute_members
+      - move_members
+      - manage_nicknames
+      - view_audit_log
+
+  - name: Member
+    color: "#2ecc71"
+    permissions: preset:member # see starters/presets.yaml
+
+  - name: LFG
+    color: "#f1c40f"
+    mentionable: true # anyone can @LFG to find a group
+    permissions: []
+
+  - name: Muted
+    color: "#7f8c8d"
+    permissions: [] # muting happens through the overwrites below
+
+  # Everyone, including people who just joined. They can look but not talk:
+  # Info is the only category they can see.
+  - name: "@everyone"
+    permissions: [view_channel, read_message_history]
+
+categories:
+  - name: Info
+    overwrites:
+      "@everyone": { deny: [send_messages, create_public_threads, send_messages_in_threads] }
+      Mod: { allow: [send_messages] }
+    channels:
+      - name: welcome
+        topic: Say hi! Read #rules, then ask a Mod for the Member role.
+      - name: rules
+        topic: Be kind. No cheating, no spam, no NSFW.
+      - name: announcements
+        topic: Server news, events and game nights.
+
+  # Members-only from here down: `private: true` hides the category from
+  # @everyone, and the Member overwrite lets members back in.
+  - name: Chat
+    private: true
+    overwrites:
+      Member: { allow: [view_channel] }
+      Mod: { allow: [view_channel] }
+      Muted: { deny: [preset:muted] }
+    channels:
+      - name: general
+        topic: Anything goes (within the rules).
+      - name: memes
+        slowmode: 5
+      - name: clips
+        topic: Your best plays and funniest fails.
+      - name: off-topic
+
+  - name: LFG
+    private: true
+    overwrites:
+      Member: { allow: [view_channel] }
+      Mod: { allow: [view_channel] }
+      Muted: { deny: [preset:muted] }
+    channels:
+      - name: looking-for-group
+        topic: Post what you're playing and ping @LFG.
+        slowmode: 30
+
+  # One channel per game. Add, rename or remove freely.
+  - name: Games
+    private: true
+    overwrites:
+      Member: { allow: [view_channel] }
+      Mod: { allow: [view_channel] }
+      Muted: { deny: [preset:muted] }
+    channels:
+      - name: minecraft
+      - name: valorant
+      - name: fortnite
+
+  - name: Voice
+    private: true
+    overwrites:
+      Member: { allow: [view_channel] }
+      Mod: { allow: [view_channel] }
+      Muted: { deny: [preset:muted] }
+    channels:
+      - name: Lobby
+        type: voice
+      - name: Squad 1
+        type: voice
+        user_limit: 5
+      - name: Squad 2
+        type: voice
+        user_limit: 5
+      - name: AFK
+        type: voice
+
+  # Only Mods (and Admins, who can see everything) can see Staff.
+  - name: Staff
+    private: true
+    overwrites:
+      Mod: { allow: [view_channel] }
+    channels:
+      - name: mod-chat
+      - name: mod-log
+        topic: Moderation actions. Read-only so the log stays clean.
+        # sync: false means this channel uses only the overwrites below, so it
+        # repeats the category's rules and adds a send_messages deny.
+        sync: false
+        overwrites:
+          "@everyone": { deny: [view_channel] }
+          Mod: { allow: [view_channel], deny: [send_messages] }
+
+options:
+  warn_unmanaged: true # warn about roles/channels on the server that aren't listed here

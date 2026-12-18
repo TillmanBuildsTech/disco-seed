@@ -1,0 +1,41 @@
+{
+  "name": "disco-seed",
+  "version": "0.1.0",
+  "description": "Configure a Discord server from a single YAML file.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "disco-seed": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "starters",
+    "schema"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "node src/cli/index.ts",
+    "check": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "schema": "npm run build && node dist/index.js schema"
+  },
+  "dependencies": {
+    "commander": "^15.1.0",
+    "discord-api-types": "^0.38.64",
+    "picocolors": "^1.1.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^24.19.5",
+    "tsdown": "^0.23.10",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

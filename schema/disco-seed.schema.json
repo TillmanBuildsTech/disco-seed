@@ -1,0 +1,473 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "disco-seed.schema.json",
+  "title": "Disco Seed config",
+  "description": "One YAML file describing a whole Discord server.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "extends": {
+      "type": "string",
+      "minLength": 1
+    },
+    "server": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "icon": {
+          "description": "Path to an image, relative to the config file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "verification_level": {
+          "type": "string",
+          "enum": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "very_high"
+          ]
+        },
+        "default_notifications": {
+          "type": "string",
+          "enum": [
+            "all",
+            "mentions"
+          ]
+        },
+        "explicit_content_filter": {
+          "type": "string",
+          "enum": [
+            "disabled",
+            "members_without_roles",
+            "all_members"
+          ]
+        },
+        "system_channel": {
+          "description": "Name of a text channel.",
+          "type": "string",
+          "minLength": 1
+        },
+        "afk_channel": {
+          "description": "Name of a voice channel.",
+          "type": "string",
+          "minLength": 1
+        },
+        "afk_timeout": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 60
+            },
+            {
+              "type": "number",
+              "const": 300
+            },
+            {
+              "type": "number",
+              "const": 900
+            },
+            {
+              "type": "number",
+              "const": 1800
+            },
+            {
+              "type": "number",
+              "const": 3600
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "roles": {
+      "default": [],
+      "description": "Highest role first.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777215
+              }
+            ]
+          },
+          "hoist": {
+            "type": "boolean"
+          },
+          "mentionable": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ],
+            "description": "Permission names (snake_case) or \"preset:<name>\" references."
+          },
+          "was": {
+            "description": "Previous name, so a rename is not a delete + create.",
+            "type": "string",
+            "minLength": 1
+          },
+          "remove": {
+            "description": "Drop this item from the extended pack.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "categories": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "private": {
+            "description": "Deny @everyone view_channel.",
+            "type": "boolean"
+          },
+          "overwrites": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "allow": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  ],
+                  "description": "Permission names (snake_case) or \"preset:<name>\" references."
+                },
+                "deny": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  ],
+                  "description": "Permission names (snake_case) or \"preset:<name>\" references."
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "Keyed by role name, \"@everyone\" or \"user:<snowflake>\"."
+          },
+          "channels": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "type": {
+                  "default": "text",
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "voice",
+                    "announcement",
+                    "stage",
+                    "forum"
+                  ]
+                },
+                "topic": {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                "nsfw": {
+                  "type": "boolean"
+                },
+                "slowmode": {
+                  "description": "Seconds between messages.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 21600
+                },
+                "sync": {
+                  "description": "Inherit the category's overwrites (default true).",
+                  "type": "boolean"
+                },
+                "overwrites": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "allow": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        ],
+                        "description": "Permission names (snake_case) or \"preset:<name>\" references."
+                      },
+                      "deny": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        ],
+                        "description": "Permission names (snake_case) or \"preset:<name>\" references."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "description": "Keyed by role name, \"@everyone\" or \"user:<snowflake>\"."
+                },
+                "user_limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 99
+                },
+                "bitrate": {
+                  "type": "integer",
+                  "minimum": 8000,
+                  "maximum": 384000
+                },
+                "was": {
+                  "description": "Previous name, so a rename is not a delete + create.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "remove": {
+                  "description": "Drop this item from the extended pack.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "was": {
+            "description": "Previous name, so a rename is not a delete + create.",
+            "type": "string",
+            "minLength": 1
+          },
+          "remove": {
+            "description": "Drop this item from the extended pack.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "channels": {
+      "default": [],
+      "description": "Channels outside any category.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "type": {
+            "default": "text",
+            "type": "string",
+            "enum": [
+              "text",
+              "voice",
+              "announcement",
+              "stage",
+              "forum"
+            ]
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 1024
+          },
+          "nsfw": {
+            "type": "boolean"
+          },
+          "slowmode": {
+            "description": "Seconds between messages.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 21600
+          },
+          "sync": {
+            "description": "Inherit the category's overwrites (default true).",
+            "type": "boolean"
+          },
+          "overwrites": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "allow": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  ],
+                  "description": "Permission names (snake_case) or \"preset:<name>\" references."
+                },
+                "deny": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  ],
+                  "description": "Permission names (snake_case) or \"preset:<name>\" references."
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "Keyed by role name, \"@everyone\" or \"user:<snowflake>\"."
+          },
+          "user_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          },
+          "bitrate": {
+            "type": "integer",
+            "minimum": 8000,
+            "maximum": 384000
+          },
+          "was": {
+            "description": "Previous name, so a rename is not a delete + create.",
+            "type": "string",
+            "minLength": 1
+          },
+          "remove": {
+            "description": "Drop this item from the extended pack.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "options": {
+      "default": {
+        "warn_unmanaged": true
+      },
+      "type": "object",
+      "properties": {
+        "warn_unmanaged": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "additionalProperties": false
+}

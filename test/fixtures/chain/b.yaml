@@ -1,0 +1,4 @@
+version: 1
+extends: c.yaml
+roles:
+  - name: B

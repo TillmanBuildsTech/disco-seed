@@ -1,0 +1,30 @@
+# A typical personal config: start from the gaming pack and tweak it.
+version: 1
+extends: starters/gaming.yaml
+
+server:
+  name: The Hangout
+
+roles:
+  - name: LFG
+    remove: true
+  - name: VIP
+    color: "#9b59b6"
+    permissions: [preset:member, priority_speaker]
+
+categories:
+  - name: Games
+    channels:
+      - name: fortnite
+        remove: true
+      - name: rocket-league
+  - name: LFG
+    remove: true
+  - name: Music
+    private: true
+    overwrites:
+      VIP: { allow: [view_channel] }
+    channels:
+      - name: Jam Room
+        type: voice
+        bitrate: 96000
