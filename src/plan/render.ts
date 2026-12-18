@@ -21,7 +21,33 @@ export interface RenderOptions {
   source: string;
   colors?: Colors;
   codec?: PermissionCodec;
+  /** Show every permission name, however long the list. */
+  verbose?: boolean;
 }
+
+/** Permission changes larger than this are summarized unless `verbose` is set. */
+export const COMPACT_THRESHOLD = 8;
+/** How many names a summarized permission change shows. */
+const COMPACT_NAMES = 3;
+
+/** Shown first when a long permission list is summarized: the ones people care about most. */
+const NOTABLE = [
+  "administrator",
+  "manage_guild",
+  "manage_roles",
+  "manage_channels",
+  "ban_members",
+  "kick_members",
+  "moderate_members",
+  "manage_messages",
+  "mention_everyone",
+  "view_channel",
+  "send_messages",
+  "connect",
+  "speak",
+  "read_message_history",
+  "add_reactions",
+];
 
 const SECTIONS: Array<{ title: string; phases: number[] }> = [
   { title: "Roles", phases: [1, 2] },
@@ -42,6 +68,7 @@ export class PlanRenderer {
   private readonly codec: PermissionCodec;
   private readonly desired: ServerState;
   private readonly source: string;
+  private readonly verbose: boolean;
   private readonly names = new Map<string, string>();
 
   constructor(options: RenderOptions) {
@@ -49,6 +76,7 @@ export class PlanRenderer {
     this.codec = options.codec ?? permissionCodec;
     this.desired = options.desired;
     this.source = options.source;
+    this.verbose = options.verbose ?? false;
     for (const cat of this.desired.categories) this.names.set(cat.key, cat.name);
   }
 
@@ -204,16 +232,50 @@ export class PlanRenderer {
   }
 
   private permissionDelta(before: bigint, after: bigint): string {
-    const added = this.codec.decode(after & ~before).map((n) => this.c.green(`+${n}`));
-    const removed = this.codec.decode(before & ~after).map((n) => this.c.red(`-${n}`));
-    const all = [...added, ...removed];
-    return all.length > 0 ? all.join(" ") : this.c.dim("(unknown bits only)");
+    const c = this.c;
+    const added = this.codec.decode(after & ~before);
+    const removed = this.codec.decode(before & ~after);
+    if (added.length + removed.length === 0) return c.dim("(unknown bits only)");
+    if (this.verbose || added.length + removed.length <= COMPACT_THRESHOLD) {
+      return [...added.map((n) => c.green(`+${n}`)), ...removed.map((n) => c.red(`-${n}`))].join(
+        " ",
+      );
+    }
+    const counts = [
+      ...(added.length > 0 ? [c.green(`+${added.length}`)] : []),
+      ...(removed.length > 0 ? [c.red(`-${removed.length}`)] : []),
+    ].join(" ");
+    const parts: string[] = [];
+    if (added.length > 0) parts.push(`adds ${this.someNames(added)}`);
+    if (removed.length > 0) parts.push(`removes ${this.someNames(removed)}`);
+    return `${counts} ${c.dim(`(${parts.join("; ")})`)}`;
+  }
+
+  /** A few names, the notable ones first, then "… N more". */
+  private someNames(names: string[]): string {
+    if (names.length <= COMPACT_NAMES) return names.join(", ");
+    const rank = (n: string) => {
+      const i = NOTABLE.indexOf(n);
+      return i === -1 ? NOTABLE.length : i;
+    };
+    const shown = names
+      .map((n, i) => ({ n, i }))
+      .sort((a, b) => rank(a.n) - rank(b.n) || a.i - b.i)
+      .slice(0, COMPACT_NAMES)
+      .map((x) => x.n);
+    return `${shown.join(", ")}, … ${names.length - shown.length} more`;
+  }
+
+  private permissionList(bits: bigint): string {
+    const names = this.codec.decode(bits);
+    if (this.verbose || names.length <= COMPACT_THRESHOLD) return names.join(", ");
+    return `${names.length} permissions (${this.someNames(names)})`;
   }
 
   private overwriteText(o: OverwriteSpec): string {
     const parts: string[] = [];
-    if (o.allow) parts.push(`allow ${this.codec.decode(o.allow).join(", ")}`);
-    if (o.deny) parts.push(`deny ${this.codec.decode(o.deny).join(", ")}`);
+    if (o.allow) parts.push(`allow ${this.permissionList(o.allow)}`);
+    if (o.deny) parts.push(`deny ${this.permissionList(o.deny)}`);
     return parts.join("; ");
   }
 

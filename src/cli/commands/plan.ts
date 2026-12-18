@@ -20,6 +20,8 @@ export interface PlanOptions {
   server?: string;
   /** Exit with 10 instead of 0 when the plan has changes. */
   detailedExitcode?: boolean;
+  /** Show every permission name in long permission changes. */
+  verbose?: boolean;
 }
 
 export type PlanDeps = ValidateDeps & DiscordDeps;
@@ -51,7 +53,12 @@ export async function runPlan(
     const plan = diff(compiled.state, live);
     io.stdout(c.bold(`Planning ${file} against "${live.guild.name}" (${guildId})`));
     io.stdout("");
-    const renderer = new PlanRenderer({ desired: compiled.state, source: file, colors: c });
+    const renderer = new PlanRenderer({
+      desired: compiled.state,
+      source: file,
+      colors: c,
+      verbose: options.verbose ?? false,
+    });
     for (const line of renderer.render(plan)) io.stdout(line);
     if (options.detailedExitcode && plan.changes.length > 0) return ExitCode.Changes;
     return ExitCode.Ok;

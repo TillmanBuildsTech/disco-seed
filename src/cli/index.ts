@@ -5,7 +5,7 @@ import { Command } from "commander";
 import { findPackageRoot } from "../config/loader.ts";
 import { buildJsonSchema } from "../config/schema.ts";
 import { runInvite } from "./commands/invite.ts";
-import { type PlanDeps, runPlan } from "./commands/plan.ts";
+import { type PlanDeps, type PlanOptions, runPlan } from "./commands/plan.ts";
 import { runValidate } from "./commands/validate.ts";
 import { type CliIO, ExitCode, processIO } from "./io.ts";
 
@@ -67,7 +67,8 @@ export function createApp(io: CliIO = processIO(), deps: AppDeps = {}): Command 
     .argument("<file>", "path to the YAML config")
     .option("-s, --server <id>", "server ID (default: DISCORD_GUILD_ID, or the bot's only server)")
     .option("--detailed-exitcode", "exit with 10 when there are changes, 0 when there are none")
-    .action(async (file: string, options: { server?: string; detailedExitcode?: boolean }) => {
+    .option("-v, --verbose", "list every permission in long permission changes")
+    .action(async (file: string, options: PlanOptions) => {
       process.exitCode = await runPlan(file, options, io, deps);
     });
 

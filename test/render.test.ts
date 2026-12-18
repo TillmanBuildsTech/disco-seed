@@ -93,6 +93,66 @@ describe("PlanRenderer", () => {
     );
   });
 
+  it("summarizes long permission changes unless verbose", async () => {
+    const before = state(`
+      version: 1
+      roles:
+        - name: "@everyone"
+          permissions: [preset:member, create_instant_invite, stream]
+      categories:
+        - name: Hangout
+          overwrites:
+            "@everyone": { deny: [view_channel] }
+          channels: [{ name: chat }]
+    `);
+    const after = state(`
+      version: 1
+      roles:
+        - name: "@everyone"
+          permissions: [view_channel, read_message_history, manage_events]
+      categories:
+        - name: Hangout
+          overwrites:
+            "@everyone": { allow: [preset:member] }
+          channels: [{ name: chat }]
+    `);
+    const { fake, gid } = await matchingServer(before);
+    const plan = await planAgainst(after, fake, gid);
+    const lines = render(plan, after).split("\n");
+    expect(lines.slice(0, 9)).toEqual([
+      "Roles",
+      "  ~ @everyone",
+      "      permissions: +1 -14 (adds manage_events; removes send_messages, connect, speak, … 11 more)",
+      "",
+      "Categories",
+      "  ~ Hangout",
+      "      overwrites:",
+      "        ~ @everyone: allow +15 (adds view_channel, send_messages, connect, … 12 more); deny -view_channel",
+      "",
+    ]);
+    const verbose = new PlanRenderer({ desired: after, source: "x", colors: plain, verbose: true })
+      .render(plan)
+      .join("\n");
+    expect(verbose).toContain(
+      "permissions: +manage_events -create_instant_invite -add_reactions -stream -send_messages",
+    );
+    expect(verbose).toContain("allow +add_reactions +stream +view_channel +send_messages");
+  });
+
+  it("keeps short permission changes as full lists", async () => {
+    const before = state("version: 1\nroles: [{ name: A, permissions: [kick_members] }]");
+    const after = state("version: 1\nroles: [{ name: A, permissions: preset:member }]");
+    const { fake, gid } = await matchingServer(before);
+    const text = render(await planAgainst(after, fake, gid), after);
+    expect(text).toContain(
+      "permissions: +15 -1 (adds view_channel, send_messages, connect, … 12 more; removes kick_members)",
+    );
+    const small = state("version: 1\nroles: [{ name: A, permissions: [ban_members, speak] }]");
+    expect(render(await planAgainst(small, fake, gid), small)).toContain(
+      "permissions: +ban_members +speak -kick_members",
+    );
+  });
+
   it("lists blocked changes and warnings", () => {
     const desired = state("version: 1");
     const plan: Plan = {
