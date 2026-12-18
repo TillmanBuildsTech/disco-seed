@@ -21,4 +21,8 @@ export const ExitCode = {
   Ok: 0,
   Failure: 1,
   InvalidConfig: 2,
+  /** Could not reach Discord: missing or rejected token, or the bot is not in the server. */
+  Unreachable: 3,
+  /** `plan --detailed-exitcode`: the plan has changes. */
+  Changes: 10,
 } as const;
