@@ -71,9 +71,16 @@ export interface ApplyReport {
 
 export type ApplyEvent =
   | { type: "phase"; phase: Phase; label: string; count: number }
-  | { type: "change"; change: Change; index: number; total: number }
-  | { type: "done"; change: Change; index: number; total: number }
-  | { type: "failed"; change: Change; index: number; total: number; message: string };
+  | { type: "change"; change: Change; label: string; index: number; total: number }
+  | { type: "done"; change: Change; label: string; index: number; total: number }
+  | {
+      type: "failed";
+      change: Change;
+      label: string;
+      index: number;
+      total: number;
+      message: string;
+    };
 
 export interface ExecuteOptions {
   /** Progress callback: phase starts, each change before it is sent and after it succeeds. */
@@ -183,17 +190,18 @@ class ExecuteRun {
         this.onEvent({ type: "phase", phase, label: PHASE_LABELS[phase], count });
       }
       const total = changes.length;
-      this.onEvent({ type: "change", change, index, total });
+      const label = describeChange(change, this.desired);
+      this.onEvent({ type: "change", change, label, index, total });
       try {
         await this.send(change);
       } catch (error) {
         const { message, hint } = describeDiscordError(error);
         report.failed = { change, error, message, ...(hint ? { hint } : {}) };
-        this.onEvent({ type: "failed", change, index, total, message });
+        this.onEvent({ type: "failed", change, label, index, total, message });
         return report;
       }
       report.done.push(change);
-      this.onEvent({ type: "done", change, index, total });
+      this.onEvent({ type: "done", change, label, index, total });
     }
     return report;
   }

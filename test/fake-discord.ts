@@ -71,6 +71,8 @@ export class FakeDiscord implements DiscordPort {
   };
   /** Set to false to simulate a rejected token (401). */
   tokenValid = true;
+  /** Called before every write runs (after failOnWrite has had its say). */
+  onWrite: ((label: string) => void) | undefined;
   /** Every body sent to setRolePositions, for assertions. */
   readonly rolePositionCalls: RESTPatchAPIGuildRolePositionsJSONBody[] = [];
   private nextId = 100000000000000000n;
@@ -393,6 +395,7 @@ export class FakeDiscord implements DiscordPort {
       this.failError = undefined;
       throw err;
     }
+    this.onWrite?.(label);
     this.writes.push(label);
   }
 
