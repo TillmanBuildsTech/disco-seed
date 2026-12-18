@@ -25,6 +25,7 @@
     "schema": "npm run build && node dist/index.js schema"
   },
   "dependencies": {
+    "@discordjs/rest": "^2.6.3",
     "commander": "^15.1.0",
     "discord-api-types": "^0.38.64",
     "picocolors": "^1.1.1",

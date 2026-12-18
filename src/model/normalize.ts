@@ -35,7 +35,7 @@ export interface NormalizeResult {
   warnings: Issue[];
 }
 
-const CHANNEL_TYPES: Record<ChannelKind, ChannelType> = {
+export const CHANNEL_TYPES: Record<ChannelKind, ChannelType> = {
   text: ChannelType.GuildText,
   voice: ChannelType.GuildVoice,
   announcement: ChannelType.GuildAnnouncement,
@@ -43,7 +43,7 @@ const CHANNEL_TYPES: Record<ChannelKind, ChannelType> = {
   forum: ChannelType.GuildForum,
 };
 
-const VERIFICATION: Record<string, GuildVerificationLevel> = {
+export const VERIFICATION: Record<string, GuildVerificationLevel> = {
   none: GuildVerificationLevel.None,
   low: GuildVerificationLevel.Low,
   medium: GuildVerificationLevel.Medium,
@@ -51,12 +51,12 @@ const VERIFICATION: Record<string, GuildVerificationLevel> = {
   very_high: GuildVerificationLevel.VeryHigh,
 };
 
-const NOTIFICATIONS: Record<string, GuildDefaultMessageNotifications> = {
+export const NOTIFICATIONS: Record<string, GuildDefaultMessageNotifications> = {
   all: GuildDefaultMessageNotifications.AllMessages,
   mentions: GuildDefaultMessageNotifications.OnlyMentions,
 };
 
-const CONTENT_FILTER: Record<string, GuildExplicitContentFilter> = {
+export const CONTENT_FILTER: Record<string, GuildExplicitContentFilter> = {
   disabled: GuildExplicitContentFilter.Disabled,
   members_without_roles: GuildExplicitContentFilter.MembersWithoutRoles,
   all_members: GuildExplicitContentFilter.AllMembers,

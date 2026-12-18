@@ -57,10 +57,20 @@ export interface RoleSpec {
   permissions?: bigint;
   /** Previous name, used to rename instead of recreate. */
   was?: string;
+  /** Discord ID; set on live state only. */
+  id?: string;
+  /** True for roles managed by an integration or bot (live state only); they cannot be edited. */
+  managed?: boolean;
 }
 
 export type OverwriteTarget =
-  { type: "role"; key: string; name: string } | { type: "member"; id: string };
+  | {
+      type: "role";
+      key: string;
+      name: string /** Discord role ID; live state only. */;
+      id?: string;
+    }
+  | { type: "member"; id: string };
 
 export interface OverwriteSpec {
   target: OverwriteTarget;
@@ -74,6 +84,8 @@ export interface CategorySpec {
   position: number;
   overwrites: OverwriteSpec[];
   was?: string;
+  /** Discord ID; set on live state only. */
+  id?: string;
 }
 
 export type ChannelKind = "text" | "voice" | "announcement" | "stage" | "forum";
@@ -97,6 +109,8 @@ export interface ChannelSpec {
   userLimit?: number;
   bitrate?: number;
   was?: string;
+  /** Discord ID; set on live state only. */
+  id?: string;
 }
 
 export const roleKey = (name: string): string => `role:${name.toLowerCase()}`;
@@ -105,3 +119,27 @@ export const channelKey = (category: string | null, name: string): string =>
   `chan:${(category ?? "").toLowerCase()}/${name.toLowerCase()}`;
 export const EVERYONE = "@everyone";
 export const EVERYONE_KEY = roleKey(EVERYONE);
+
+/** What the bot can do on the live server, derived from its roles. */
+export interface BotReach {
+  userId: string;
+  /** Position of the bot's highest role; it can only manage roles strictly below this. */
+  highestPosition: number;
+  /** Name of that role, for messages. */
+  highestRoleName: string;
+  /** The bot's guild-level permissions (union of its roles and @everyone). */
+  permissions: bigint;
+}
+
+/**
+ * The live server as read from Discord, in the same shape as the desired state.
+ * Every role, category and channel carries its `id`. Keys follow the same scheme,
+ * except that a duplicate name in one scope gets `#<id>` appended so keys stay unique.
+ */
+export interface LiveState extends ServerState {
+  guildId: string;
+  everyone: RoleSpec;
+  botReach: BotReach;
+  /** Things the reader skipped (threads, unsupported channel types). */
+  notes: string[];
+}
