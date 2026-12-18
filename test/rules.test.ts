@@ -99,6 +99,23 @@ describe("validation rules", () => {
     ]);
   });
 
+  it("accepts the text channel names Discord allows: emoji, accents, other scripts", () => {
+    const names = [
+      "📢-news",
+      "café-chat",
+      "général",
+      "ｇｅｎｅｒａｌ",
+      "聊天",
+      "chat│main",
+      "𝗴𝗮𝗺𝗶𝗻𝗴",
+    ];
+    const yaml = `version: 1\nchannels:\n${names.map((n) => `  - name: "${n}"`).join("\n")}\n`;
+    expect(normalizeYaml(yaml).channels.map((c) => c.name)).toEqual(names);
+    expect(errors('version: 1\nchannels: [{ name: "Café" }]')).toEqual([
+      'config.yaml:2:20 text channel names must be lowercase with no spaces; Discord would rename "Café" to "café" (use name: café)',
+    ]);
+  });
+
   it("rejects fields that do not fit the channel type", () => {
     expect(
       errors(`

@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import { findPackageRoot } from "../config/loader.ts";
 import { buildJsonSchema } from "../config/schema.ts";
+import { type ExportOptions, runExport } from "./commands/export.ts";
 import { runInvite } from "./commands/invite.ts";
 import { type PlanDeps, type PlanOptions, runPlan } from "./commands/plan.ts";
-import { runValidate } from "./commands/validate.ts";
+import { type ApplyClock, runValidate } from "./commands/validate.ts";
 import { type CliIO, ExitCode, processIO } from "./io.ts";
 
 export const DEFAULT_SCHEMA_PATH = "schema/disco-seed.schema.json";
@@ -34,8 +35,8 @@ export function runSchema(out: string, io: CliIO): number {
   return ExitCode.Ok;
 }
 
-/** Dependencies tests can swap: config loading and the Discord client. */
-export type AppDeps = PlanDeps;
+/** Dependencies tests can swap: config loading, the Discord client, the clock. */
+export type AppDeps = PlanDeps & ApplyClock;
 
 export function createApp(io: CliIO = processIO(), deps: AppDeps = {}): Command {
   const program = new Command();
@@ -70,6 +71,15 @@ export function createApp(io: CliIO = processIO(), deps: AppDeps = {}): Command 
     .option("-v, --verbose", "list every permission in long permission changes")
     .action(async (file: string, options: PlanOptions) => {
       process.exitCode = await runPlan(file, options, io, deps);
+    });
+
+  program
+    .command("export")
+    .description("write your server as a Disco Seed config (read-only)")
+    .option("-s, --server <id>", "server ID (default: DISCORD_GUILD_ID, or the bot's only server)")
+    .option("-o, --out <file>", 'output file, or "-" for stdout (default)')
+    .action(async (options: ExportOptions) => {
+      process.exitCode = await runExport(options, io, deps);
     });
 
   program

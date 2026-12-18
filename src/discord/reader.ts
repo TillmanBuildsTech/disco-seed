@@ -45,6 +45,13 @@ export interface RawGuildChannel {
   bitrate?: number;
 }
 
+/** The API payloads a read was built from, as Discord returned them. */
+export interface RawServer {
+  guild: APIGuild;
+  roles: APIRole[];
+  channels: RawGuildChannel[];
+}
+
 /** Hands out unique keys: the first item with a name gets the plain key, later ones `#<id>`. */
 class KeyAllocator {
   private readonly used = new Set<string>();
@@ -76,6 +83,11 @@ export class StateReader {
   }
 
   async read(guildId: string): Promise<LiveState> {
+    return (await this.readWithRaw(guildId)).live;
+  }
+
+  /** Reads the server and also returns the raw API payloads it was built from. */
+  async readWithRaw(guildId: string): Promise<{ live: LiveState; raw: RawServer }> {
     const guild = await this.discord.getGuild(guildId);
     const [roles, channels, me] = await Promise.all([
       this.discord.getRoles(guildId),
@@ -83,13 +95,9 @@ export class StateReader {
       this.discord.getCurrentUser(),
     ]);
     const member = await this.discord.getMember(guildId, me.id);
-    return mapLiveState(
-      guild,
-      roles,
-      channels as unknown as RawGuildChannel[],
-      me.id,
-      member.roles,
-    );
+    const rawChannels = channels as unknown as RawGuildChannel[];
+    const live = mapLiveState(guild, roles, rawChannels, me.id, member.roles);
+    return { live, raw: { guild, roles, channels: rawChannels } };
   }
 }
 
