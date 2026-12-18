@@ -28,6 +28,16 @@ export function compileConfig(file: string, deps: ValidateDeps = {}): CompiledCo
 
 const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
+/** Prints every issue of a ConfigError and a one-line total to stderr. */
+export function reportConfigError(err: ConfigError, file: string, io: CliIO): void {
+  const c = io.colors;
+  for (const issue of err.issues) {
+    const line = formatIssue(issue, io.cwd);
+    io.stderr(issue.severity === "error" ? c.red(line) : c.yellow(line));
+  }
+  io.stderr(c.red(`✗ ${file} has ${plural(err.errors.length, "error")}`));
+}
+
 /** `disco-seed validate <file>`: returns the process exit code. */
 export function runValidate(file: string, io: CliIO, deps: ValidateDeps = {}): number {
   const c = io.colors;
@@ -39,11 +49,7 @@ export function runValidate(file: string, io: CliIO, deps: ValidateDeps = {}): n
       io.stderr(c.red(`✗ ${err instanceof Error ? err.message : String(err)}`));
       return ExitCode.Failure;
     }
-    for (const issue of err.issues) {
-      const line = formatIssue(issue, io.cwd);
-      io.stderr(issue.severity === "error" ? c.red(line) : c.yellow(line));
-    }
-    io.stderr(c.red(`✗ ${file} has ${plural(err.errors.length, "error")}`));
+    reportConfigError(err, file, io);
     return ExitCode.InvalidConfig;
   }
 

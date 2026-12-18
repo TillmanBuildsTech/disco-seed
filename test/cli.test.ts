@@ -74,10 +74,10 @@ describe("disco-seed schema", () => {
 });
 
 describe("createApp", () => {
-  it("registers validate and schema commands", () => {
+  it("registers every command", () => {
     const app = createApp(memoryIO());
     expect(app.name()).toBe("disco-seed");
-    expect(app.commands.map((c) => c.name())).toEqual(["validate", "schema"]);
+    expect(app.commands.map((c) => c.name())).toEqual(["validate", "schema", "plan", "invite"]);
   });
 
   it("runs validate through commander and sets the exit code", async () => {
