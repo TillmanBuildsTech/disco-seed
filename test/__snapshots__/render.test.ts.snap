@@ -1,0 +1,56 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`PlanRenderer > renders the gaming pack against a fresh server 1`] = `
+"Roles
+  + Admin  #e74c3c, hoisted, administrator
+  + Mod  #3498db, hoisted, 21 permissions
+  + Member  #2ecc71, 13 permissions
+  + LFG  #f1c40f, mentionable, no permissions
+  + Muted  #7f8c8d, no permissions
+  ~ @everyone
+      permissions: -create_instant_invite -add_reactions -stream -send_messages -embed_links -attach_files -use_external_emojis -connect -speak -use_vad -change_nickname
+  ~ role order: Admin, Mod, Member, LFG, Muted
+
+Categories
+  + Info  2 overwrites
+  + Chat  4 overwrites
+  + LFG  4 overwrites
+  + Games  4 overwrites
+  + Voice  4 overwrites
+  + Staff  2 overwrites
+
+Channels
+  + #welcome in Info
+  + #rules in Info
+  + #announcements in Info
+  + #general in Chat
+  + #memes in Chat  slowmode 5s
+  + #clips in Chat
+  + #off-topic in Chat
+  + #looking-for-group in LFG  slowmode 30s
+  + #minecraft in Games
+  + #valorant in Games
+  + #fortnite in Games
+  + Lobby (voice) in Voice
+  + Squad 1 (voice) in Voice  limit 5
+  + Squad 2 (voice) in Voice  limit 5
+  + AFK (voice) in Voice
+  + #mod-chat in Staff
+  + #mod-log in Staff  own permissions
+
+Server settings
+  ~ server
+      name: "My Server" → "Gaming Community"
+      verification_level: none → low
+      explicit_content_filter: disabled → all_members
+      system_channel: general → welcome
+      afk_channel: (none) → AFK
+
+Not in your config (left alone — review by hand; \`disco-seed prune\` comes later)
+  ! category Text Channels
+  ! category Voice Channels
+  ! channel #general in Text Channels
+  ! channel General (voice) in Voice Channels
+
+Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items."
+`;
