@@ -71,7 +71,12 @@ export class FakeDiscord implements DiscordPort {
   };
   /** Set to false to simulate a rejected token (401). */
   tokenValid = true;
+  /** Every body sent to setRolePositions, for assertions. */
+  readonly rolePositionCalls: RESTPatchAPIGuildRolePositionsJSONBody[] = [];
   private nextId = 100000000000000000n;
+  private writeCount = 0;
+  private failAt = 0;
+  private failError: Error | undefined;
 
   id(): string {
     this.nextId += 1n;
@@ -219,16 +224,28 @@ export class FakeDiscord implements DiscordPort {
   }
 
   // --- DiscordPort writes ---
+  //
+  // Writes behave like Discord where apply depends on it: new roles appear at position 1
+  // (just above @everyone) and push the others up; new channels go to the bottom of their
+  // category and inherit its overwrites unless given their own; text channel names are
+  // slugified; the bot cannot edit or move roles at or above its own highest role.
+
+  /** Makes the `n`-th write from now (1 = the next one) throw `error` instead of running. */
+  failOnWrite(n: number, error: Error = missingPermissions()): void {
+    this.failAt = this.writeCount + n;
+    this.failError = error;
+  }
 
   async createRole(guildId: string, body: RESTPostAPIGuildRoleJSONBody): Promise<APIRole> {
     const g = this.store(guildId);
-    this.writes.push(`createRole ${body.name}`);
-    // Like Discord: new roles go to position 1, everything else moves up.
+    this.beginWrite(`createRole ${body.name}`);
     for (const r of g.roles) if (r.id !== guildId) r.position += 1;
+    const everyone = g.roles.find((r) => r.id === guildId);
     const role = this.role(guildId, {
       name: body.name ?? "new role",
       position: 1,
-      permissions: BigInt(body.permissions ?? "0"),
+      // Like Discord: a role created without permissions gets @everyone's.
+      permissions: BigInt(body.permissions ?? everyone?.permissions ?? "0"),
       color: body.color ?? 0,
       hoist: body.hoist ?? false,
       mentionable: body.mentionable ?? false,
@@ -242,9 +259,11 @@ export class FakeDiscord implements DiscordPort {
     roleId: string,
     body: RESTPatchAPIGuildRoleJSONBody,
   ): Promise<APIRole> {
-    const role = this.store(guildId).roles.find((r) => r.id === roleId);
-    if (!role) throw new Error(`unknown role ${roleId}`);
-    this.writes.push(`editRole ${role.name}`);
+    const g = this.store(guildId);
+    const role = g.roles.find((r) => r.id === roleId);
+    if (!role) throw apiError("Unknown Role", 10011, 404);
+    this.beginWrite(`editRole ${role.name}`);
+    if (roleId !== guildId && role.position >= this.botTop(g)) throw missingPermissions();
     if (body.name != null) role.name = body.name;
     if (body.permissions != null) role.permissions = body.permissions;
     if (body.color != null) {
@@ -261,42 +280,61 @@ export class FakeDiscord implements DiscordPort {
     body: RESTPatchAPIGuildRolePositionsJSONBody,
   ): Promise<APIRole[]> {
     const g = this.store(guildId);
-    this.writes.push("setRolePositions");
+    this.beginWrite("setRolePositions");
+    const top = this.botTop(g);
+    for (const { id, position } of body) {
+      const role = g.roles.find((r) => r.id === id);
+      if (!role) throw apiError("Unknown Role", 10011, 404);
+      if (id === guildId || role.position >= top || (position ?? 0) >= top) {
+        throw missingPermissions();
+      }
+    }
     for (const { id, position } of body) {
       const role = g.roles.find((r) => r.id === id);
       if (role && position != null) role.position = position;
     }
+    this.rolePositionCalls.push(structuredClone(body));
     return structuredClone(g.roles);
   }
 
   async deleteRole(guildId: string, roleId: string): Promise<void> {
     const g = this.store(guildId);
-    this.writes.push(`deleteRole ${roleId}`);
+    this.beginWrite(`deleteRole ${roleId}`);
     g.roles = g.roles.filter((r) => r.id !== roleId);
   }
 
   async createChannel(guildId: string, body: RESTPostAPIGuildChannelJSONBody): Promise<APIChannel> {
     const g = this.store(guildId);
-    this.writes.push(`createChannel ${body.name}`);
+    this.beginWrite(`createChannel ${body.name}`);
     const b = body as RESTPostAPIGuildChannelJSONBody & Partial<RawGuildChannel>;
+    const type = (b.type ?? ChannelType.GuildText) as ChannelType;
+    const isCategory = type === ChannelType.GuildCategory;
+    const parentId = isCategory ? null : (b.parent_id ?? null);
+    const parent = parentId ? g.channels.find((c) => c.id === parentId) : undefined;
+    if (parentId && !parent) throw apiError("Invalid Form Body", 50035, 400);
+    const siblings = g.channels.filter((c) =>
+      isCategory ? c.type === ChannelType.GuildCategory : (c.parent_id ?? null) === parentId,
+    );
+    const bottom = Math.max(-1, ...siblings.map((c) => c.position ?? 0)) + 1;
+    const overwrites =
+      b.permission_overwrites ?? (parent ? structuredClone(parent.permission_overwrites) : []);
     const channel = this.channel({
-      name: b.name,
-      type: (b.type ?? ChannelType.GuildText) as ChannelType,
-      position: b.position ?? g.channels.length,
-      parent_id: b.parent_id ?? null,
-      permission_overwrites: (b.permission_overwrites ?? []).map((o) => ({
-        id: o.id,
-        type: o.type,
-        allow: o.allow ?? "0",
-        deny: o.deny ?? "0",
-      })),
+      name: SLUG_TYPES.has(type) ? slug(b.name) : b.name,
+      type,
+      position: b.position ?? bottom,
+      parent_id: parentId,
+      permission_overwrites: normalizeOverwrites(overwrites ?? []),
       ...(b.topic !== undefined ? { topic: b.topic } : {}),
       ...(b.nsfw !== undefined ? { nsfw: b.nsfw } : {}),
       ...(b.rate_limit_per_user !== undefined
         ? { rate_limit_per_user: b.rate_limit_per_user }
         : {}),
       ...(b.user_limit !== undefined ? { user_limit: b.user_limit } : {}),
-      ...(b.bitrate !== undefined ? { bitrate: b.bitrate } : {}),
+      ...(b.bitrate !== undefined
+        ? { bitrate: b.bitrate }
+        : type === ChannelType.GuildVoice || type === ChannelType.GuildStageVoice
+          ? { bitrate: 64000 }
+          : {}),
     } as RawGuildChannel);
     g.channels.push(channel);
     return structuredClone(channel) as unknown as APIChannel;
@@ -304,8 +342,15 @@ export class FakeDiscord implements DiscordPort {
 
   async editChannel(channelId: string, body: RESTPatchAPIChannelJSONBody): Promise<APIChannel> {
     const channel = this.findChannel(channelId);
-    this.writes.push(`editChannel ${channel.name}`);
-    Object.assign(channel, body);
+    this.beginWrite(`editChannel ${channel.name}`);
+    const { permission_overwrites, name, ...rest } = body as RESTPatchAPIChannelJSONBody & {
+      permission_overwrites?: APIOverwrite[];
+    };
+    Object.assign(channel, rest);
+    if (name != null) channel.name = SLUG_TYPES.has(channel.type) ? slug(name) : name;
+    if (permission_overwrites) {
+      channel.permission_overwrites = normalizeOverwrites(permission_overwrites);
+    }
     return structuredClone(channel) as unknown as APIChannel;
   }
 
@@ -314,26 +359,48 @@ export class FakeDiscord implements DiscordPort {
     body: RESTPatchAPIGuildChannelPositionsJSONBody,
   ): Promise<void> {
     const g = this.store(guildId);
-    this.writes.push("setChannelPositions");
+    this.beginWrite("setChannelPositions");
     for (const { id, position } of body) {
       const channel = g.channels.find((c) => c.id === id);
-      if (channel && position != null) channel.position = position;
+      if (!channel) throw apiError("Unknown Channel", 10003, 404);
+      if (position != null) channel.position = position;
     }
   }
 
   async deleteChannel(channelId: string): Promise<void> {
-    this.writes.push(`deleteChannel ${channelId}`);
+    this.beginWrite(`deleteChannel ${channelId}`);
     for (const g of this.guilds.values()) g.channels = g.channels.filter((c) => c.id !== channelId);
   }
 
   async editGuild(guildId: string, body: RESTPatchAPIGuildJSONBody): Promise<APIGuild> {
     const g = this.store(guildId);
-    this.writes.push("editGuild");
+    this.beginWrite("editGuild");
+    for (const key of ["system_channel_id", "afk_channel_id"] as const) {
+      const id = body[key];
+      if (id && !g.channels.some((c) => c.id === id)) throw apiError("Invalid Form Body", 50035);
+    }
     Object.assign(g.guild, body);
     return structuredClone(g.guild);
   }
 
   // --- helpers ---
+
+  /** Counts a write, records it and throws when failOnWrite asked for this one. */
+  private beginWrite(label: string): void {
+    this.writeCount += 1;
+    if (this.writeCount === this.failAt && this.failError) {
+      const err = this.failError;
+      this.failError = undefined;
+      throw err;
+    }
+    this.writes.push(label);
+  }
+
+  /** Position of the bot's highest role. */
+  private botTop(g: FakeGuild): number {
+    const ids = g.members.get(this.botUser.id)?.roles ?? [];
+    return Math.max(0, ...g.roles.filter((r) => ids.includes(r.id)).map((r) => r.position));
+  }
 
   private auth(): void {
     if (!this.tokenValid) throw new ReachError("Discord rejected the bot token");
@@ -354,6 +421,37 @@ export class FakeDiscord implements DiscordPort {
     }
     throw new Error(`unknown channel ${channelId}`);
   }
+}
+
+const SLUG_TYPES = new Set<ChannelType>([
+  ChannelType.GuildText,
+  ChannelType.GuildAnnouncement,
+  ChannelType.GuildForum,
+]);
+
+/** Discord lowercases text channel names and turns spaces into dashes. */
+function slug(name: string): string {
+  return name.trim().toLowerCase().replace(/ +/g, "-");
+}
+
+function normalizeOverwrites(
+  list: ReadonlyArray<{ id: string; type: number; allow?: string | null; deny?: string | null }>,
+): APIOverwrite[] {
+  return list.map((o) => ({
+    id: o.id,
+    type: o.type as OverwriteType,
+    allow: String(o.allow ?? "0"),
+    deny: String(o.deny ?? "0"),
+  }));
+}
+
+/** An error shaped like @discordjs/rest's DiscordAPIError. */
+export function apiError(message: string, code: number, status = 400): Error {
+  return Object.assign(new Error(message), { name: "DiscordAPIError", code, status });
+}
+
+export function missingPermissions(): Error {
+  return apiError("Missing Permissions", 50013, 403);
 }
 
 export function makeGuild(id: string, name: string, extra: Partial<APIGuild> = {}): APIGuild {
@@ -427,10 +525,12 @@ export async function applyState(
   }
   const g = fake.guilds.get(guildId) as FakeGuild;
   const botRoleIds = g.members.get(BOT_USER_ID)?.roles ?? [];
-  await fake.setRolePositions(guildId, [
-    ...desired.roles.map((r) => ({ id: roleIds.get(r.key) as string, position: r.position })),
-    ...botRoleIds.map((id) => ({ id, position: desired.roles.length + 1 })),
-  ]);
+  // Set up by hand (an owner dragging roles), so the bot's own role can move too.
+  for (const role of g.roles) {
+    const wanted = desired.roles.find((r) => roleIds.get(r.key) === role.id);
+    if (wanted) role.position = wanted.position;
+    else if (botRoleIds.includes(role.id)) role.position = desired.roles.length + 1;
+  }
   if (desired.everyone?.permissions !== undefined) {
     await fake.editRole(guildId, guildId, { permissions: desired.everyone.permissions.toString() });
   }
