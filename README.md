@@ -389,6 +389,19 @@ Muted role. If you add your own role overwrites to those categories, do not *all
 any of the muted permissions there: Discord applies all role denies first and then
 all role allows, so an allow for a role a muted person also has cancels the mute.
 
+## Roadmap
+
+- **Milestone 4: prune.** `disco-seed prune` deletes the unmanaged items a plan
+  lists, after you confirm each one by name.
+- **Community features.** Rules channel, welcome screen and onboarding.
+- **More starter packs.** Friends and family.
+- **After v1: seed other bots.** Discord requires a person to authorize every
+  bot install, so Disco Seed can't add bots by itself. Instead, a `bots:` list
+  in the config would name each bot (for example a moderation or music bot)
+  with its invite link. `apply` would print or open each invite with your
+  server already selected, so it's one click per bot, and once a bot has joined,
+  the same file would give it roles and channel permissions.
+
 ## Development
 
 ```sh
