@@ -32,9 +32,9 @@ const NEEDED = ["manage_roles", "manage_channels", "manage_guild"] as const;
 
 /**
  * Compares the desired state with the live server and returns what would change.
- * Pure: it never talks to Discord. Fields the config leaves unset are not compared;
- * overwrites of config categories and channels always are (the config is the source
- * of truth for the items it lists).
+ * Pure: it never talks to Discord. Fields the config leaves unset are not compared.
+ * Overwrites of config categories and channels are compared for the roles and users
+ * the config manages; overwrites for anything else are kept as they are.
  */
 export function diff(desired: ServerState, live: LiveState): Plan {
   return new Planner(desired, live).run();
@@ -47,11 +47,13 @@ class Planner {
   private readonly changes: Change[] = [];
   private readonly warnings: Warning[] = [];
   private readonly blocked: Blocked[] = [];
+  private readonly managedRoles: Set<string>;
 
   constructor(desired: ServerState, live: LiveState) {
     this.desired = desired;
     this.live = live;
     this.m = new Matcher().match(desired, live);
+    this.managedRoles = new Set(desired.roles.map((r) => r.key));
   }
 
   run(): Plan {
@@ -165,12 +167,9 @@ class Planner {
       const fields: FieldChange[] = [];
       if (want.name !== have.name)
         fields.push({ field: "name", before: have.name, after: want.name });
-      if (!sameOverwrites(this.resolve(have.overwrites), want.overwrites)) {
-        fields.push({
-          field: "overwrites",
-          before: this.resolve(have.overwrites),
-          after: want.overwrites,
-        });
+      const ow = this.overwrites(have.overwrites, want.overwrites);
+      if (ow.changed) {
+        fields.push({ field: "overwrites", before: ow.before, after: ow.after });
       }
       if (fields.length > 0) {
         this.changes.push({
@@ -240,13 +239,13 @@ class Planner {
     add("slowmode", have.slowmode ?? 0, want.slowmode);
     add("user_limit", have.userLimit ?? 0, want.userLimit);
     add("bitrate", have.bitrate ?? null, want.bitrate);
-    const current = this.resolve(have.overwrites);
-    if (!sameOverwrites(current, want.overwrites)) {
+    const ow = this.overwrites(have.overwrites, want.overwrites);
+    if (ow.changed) {
       // A synced channel shows as "sync with category"; the renderer reads the field name.
       fields.push({
         field: want.synced ? "sync" : "overwrites",
-        before: current,
-        after: want.overwrites,
+        before: ow.before,
+        after: ow.after,
       });
     }
     return fields;
@@ -379,6 +378,30 @@ class Planner {
   }
 
   // --- helpers -------------------------------------------------------------
+
+  /**
+   * Compares overwrites for the targets the config manages: roles it lists, @everyone,
+   * and any user the item names. Live overwrites for other roles or users are left alone:
+   * they are not compared, and `after` carries them over so applying keeps them.
+   */
+  private overwrites(
+    live: readonly OverwriteSpec[],
+    wanted: readonly OverwriteSpec[],
+  ): { changed: boolean; before: OverwriteSpec[]; after: OverwriteSpec[] } {
+    const named = new Set(wanted.map((o) => targetId(o.target)));
+    const managed = (o: OverwriteSpec): boolean =>
+      named.has(targetId(o.target)) ||
+      (o.target.type === "role" &&
+        (o.target.key === EVERYONE_KEY || this.managedRoles.has(o.target.key)));
+    const resolved = this.resolve(live);
+    const before = resolved.filter(managed);
+    const kept = resolved.filter((o) => !managed(o));
+    return {
+      changed: !sameOverwrites(before, wanted),
+      before,
+      after: [...wanted, ...kept],
+    };
+  }
 
   /** Rewrites live overwrite targets to desired role keys, so they compare with the config. */
   private resolve(overwrites: readonly OverwriteSpec[]): OverwriteSpec[] {

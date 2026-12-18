@@ -491,8 +491,59 @@ describe("diff: overwrites", () => {
       allow: "1024",
       deny: "0",
     });
+    // A member the config does not name is left alone.
+    expect((await planAgainst(desired, fake, gid)).changes).toEqual([]);
+  });
+
+  it("keeps overwrites for roles and users not in the config, and still manages listed ones", async () => {
+    const desired = state(`
+      version: 1
+      roles: [{ name: A }, { name: B }]
+      categories:
+        - name: C
+          overwrites:
+            A: { allow: [view_channel] }
+    `);
+    const { fake, gid, store } = await matchingServer(desired);
+    const cat = store.channels.find((c) => c.name === "C");
+    const extraRole = { id: "999999999999999991", name: "Old Role" };
+    store.roles.push({ ...store.roles.at(-1), ...extraRole } as (typeof store.roles)[number]);
+    const member = {
+      id: "123456789012345678",
+      type: OverwriteType.Member,
+      allow: "1024",
+      deny: "0",
+    };
+    const unlistedRole = { id: extraRole.id, type: OverwriteType.Role, allow: "0", deny: "1024" };
+    cat?.permission_overwrites?.push(member, unlistedRole);
+    expect((await planAgainst(desired, fake, gid)).changes).toEqual([]);
+
+    // B is a role the config manages, so an overwrite for it that the config omits is removed,
+    // while the unlisted role's and the member's overwrites are carried over untouched.
+    const roleB = store.roles.find((r) => r.name === "B");
+    cat?.permission_overwrites?.push({
+      id: roleB?.id ?? "",
+      type: OverwriteType.Role,
+      allow: "1024",
+      deny: "0",
+    });
     const plan = await planAgainst(desired, fake, gid);
     expect(brief(plan.changes)).toEqual(["updateChannel cat:c overwrites"]);
+    const change = plan.changes[0];
+    const field =
+      change?.kind === "updateChannel"
+        ? change.fields.find((f) => f.field === "overwrites")
+        : undefined;
+    const after = (field?.after ?? []) as Array<{
+      target: { type: string; key?: string; id?: string };
+    }>;
+    const targets = after.map((o) =>
+      o.target.type === "role" ? o.target.key : `user:${o.target.id}`,
+    );
+    expect(targets).toContain("role:a");
+    expect(targets).toContain(`user:${member.id}`);
+    expect(targets).not.toContain("role:b");
+    expect(targets).toHaveLength(3);
   });
 
   it("is a pure function of its inputs", async () => {

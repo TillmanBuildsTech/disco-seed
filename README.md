@@ -116,9 +116,10 @@ Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items.
   and run `plan` again), `!` is a warning.
 - Items are matched by name (case-insensitive); channels within their category.
   Use `was: <old name>` to rename instead of creating a new item.
-- Fields you leave out of the config are never changed. Overwrites of the
-  categories and channels you list are managed in full: the config is the source
-  of truth for them.
+- Fields you leave out of the config are never changed. On the categories and
+  channels you list, overwrites are managed for `@everyone`, the roles in your
+  config and any user you name; overwrites for other roles or users are kept as
+  they are.
 - Roles, categories and channels on the server that are not in your config are
   left alone and listed at the end (set `options.warn_unmanaged: false` to hide
   them). Positions of those items are ignored.
