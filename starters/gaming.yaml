@@ -76,7 +76,7 @@ categories:
       Muted: { deny: [preset:muted] }
     channels:
       - name: welcome
-        topic: Say hi! Read #rules, then jump into Chat or Voice.
+        topic: "Say hi! Read #rules, then jump into Chat or Voice."
       - name: rules
         topic: Be kind. No cheating, no spam, no NSFW.
       - name: announcements

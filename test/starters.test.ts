@@ -82,6 +82,10 @@ describe("starters/gaming.yaml", () => {
     const squads = state.channels.filter((c) => c.name.startsWith("Squad"));
     expect(squads.map((c) => c.userLimit)).toEqual([5, 5]);
     expect(state.channels.find((c) => c.name === "mod-log")?.synced).toBe(false);
+    // A " #" inside an unquoted YAML value starts a comment; the topic must survive it.
+    expect(state.channels.find((c) => c.name === "welcome")?.topic).toBe(
+      "Say hi! Read #rules, then jump into Chat or Voice.",
+    );
   });
 });
 
