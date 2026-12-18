@@ -7,8 +7,9 @@
 version: 1
 presets:
   member:
-    description: Everyday chatting, reacting, sharing and voice.
+    description: Everyday chatting, reacting, sharing, voice and slash commands.
     permissions:
+      - view_channel
       - send_messages
       - read_message_history
       - add_reactions
@@ -22,6 +23,7 @@ presets:
       - change_nickname
       - create_public_threads
       - send_messages_in_threads
+      - use_application_commands
 
   mod:
     description: Member permissions plus day-to-day moderation.

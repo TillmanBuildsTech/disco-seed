@@ -36,7 +36,7 @@ describe("diff: fresh server", () => {
     expect(lines.filter((l) => l.startsWith("createRole"))).toEqual([
       "createRole Admin",
       "createRole Mod",
-      "createRole Member",
+      "createRole Regular",
       "createRole LFG",
       "createRole Muted",
     ]);
@@ -44,7 +44,7 @@ describe("diff: fresh server", () => {
     expect(lines.filter((l) => l.startsWith("createChannel chan:"))).toHaveLength(17);
     expect(lines.filter((l) => !l.startsWith("create"))).toEqual([
       "updateRole role:@everyone permissions",
-      "reorderRoles Admin,Mod,Member,LFG,Muted",
+      "reorderRoles Admin,Mod,Regular,LFG,Muted",
       "updateGuild name,verification_level,explicit_content_filter,system_channel,afk_channel",
     ]);
     // Phases are in order.
@@ -155,15 +155,16 @@ describe("diff: updates", () => {
     const mod = store.roles.find((r) => r.id === id("role:mod"));
     if (mod) mod.color = 0x123456;
     if (mod) mod.colors = { primary_color: 0x123456, secondary_color: null, tertiary_color: null };
-    const memberRole = store.roles.find((r) => r.id === id("role:member"));
+    const memberRole = store.roles.find((r) => r.id === id("role:regular"));
     if (memberRole) {
-      const bits = (BigInt(memberRole.permissions) & ~p("send_messages")) | p("ban_members");
+      const bits =
+        (BigInt(memberRole.permissions) & ~p("use_external_stickers")) | p("ban_members");
       memberRole.permissions = bits.toString();
     }
     const chat = store.channels.find((c) => c.id === id("cat:chat"));
     if (chat) {
       chat.permission_overwrites = (chat.permission_overwrites ?? []).filter(
-        (o) => o.id !== id("role:member"),
+        (o) => o.id !== id("role:muted"),
       );
     }
 
@@ -173,7 +174,7 @@ describe("diff: updates", () => {
     const plan = await planAgainst(desired, fake, gid);
     expect(brief(plan.changes)).toEqual([
       "updateRole role:mod color",
-      "updateRole role:member permissions",
+      "updateRole role:regular permissions",
       "updateChannel cat:chat overwrites",
       "updateChannel chan:info/welcome topic",
       // #general is synced, so its overwrites are re-synced with the category.
@@ -181,7 +182,9 @@ describe("diff: updates", () => {
     ]);
     const memberChange = plan.changes[1] as UpdateRole;
     const field = memberChange.fields[0];
-    expect(field && (field.after as bigint) & ~(field.before as bigint)).toBe(p("send_messages"));
+    expect(field && (field.after as bigint) & ~(field.before as bigint)).toBe(
+      p("use_external_stickers"),
+    );
     expect(field && (field.before as bigint) & ~(field.after as bigint)).toBe(p("ban_members"));
     const topic = (plan.changes[3] as UpdateChannel).fields[0];
     expect(topic).toEqual({
@@ -331,12 +334,12 @@ describe("diff: order", () => {
     const mod = store.roles.find((r) => r.name === "Mod");
     if (admin && mod) [admin.position, mod.position] = [mod.position, admin.position];
     const plan = await planAgainst(desired, fake, gid);
-    expect(brief(plan.changes)).toEqual(["reorderRoles Admin,Mod,Member,LFG,Muted"]);
+    expect(brief(plan.changes)).toEqual(["reorderRoles Admin,Mod,Regular,LFG,Muted"]);
     const change = plan.changes[0];
     expect(change?.kind === "reorderRoles" && change.before.map((b) => b.name)).toEqual([
       "Mod",
       "Admin",
-      "Member",
+      "Regular",
       "LFG",
       "Muted",
     ]);
@@ -345,7 +348,7 @@ describe("diff: order", () => {
   it("ignores where unmanaged roles sit", async () => {
     const desired = gaming();
     const { fake, gid, store } = await matchingServer(desired);
-    const member = store.roles.find((r) => r.name === "Member");
+    const member = store.roles.find((r) => r.name === "Regular");
     for (const r of store.roles) if (member && r.position > member.position) r.position += 1;
     if (member)
       store.roles.push(fake.role(gid, { name: "Streamer", position: member.position + 1 }));
@@ -390,7 +393,7 @@ describe("diff: what the bot cannot do", () => {
     const bot = store.roles.find((r) => r.managed);
     const mod = store.roles.find((r) => r.name === "Mod");
     const admin = store.roles.find((r) => r.name === "Admin");
-    // Bot sits between Mod and Member: Admin and Mod are out of reach.
+    // Bot sits between Mod and Regular: Admin and Mod are out of reach.
     if (bot && mod && admin) {
       bot.position = 3;
       mod.position = 4;

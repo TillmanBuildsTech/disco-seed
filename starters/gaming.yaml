@@ -2,8 +2,10 @@
 #
 # Disco Seed starter: Gaming community
 #
-# A general-purpose server for a gaming group. New joiners can read the Info
-# category; give someone the Member role and they see everything else.
+# A general-purpose server for a gaming group. Anyone who joins can chat,
+# react, start threads and hop into voice right away; nobody has to hand out a
+# role first. Info is read-only, Staff is private to Mods, and the Muted role
+# silences someone everywhere.
 #
 # Don't edit this file to customise your server. Make your own file instead:
 #
@@ -46,9 +48,11 @@ roles:
       - manage_nicknames
       - view_audit_log
 
-  - name: Member
+  # Optional: a colour for your regulars, plus two small perks. Everything
+  # else they can do comes from @everyone below.
+  - name: Regular
     color: "#2ecc71"
-    permissions: preset:member # see starters/presets.yaml
+    permissions: [use_external_stickers, create_instant_invite]
 
   - name: LFG
     color: "#f1c40f"
@@ -59,31 +63,31 @@ roles:
     color: "#7f8c8d"
     permissions: [] # muting happens through the overwrites below
 
-  # Everyone, including people who just joined. They can look but not talk:
-  # Info is the only category they can see.
+  # Everyone, including people who just joined: the normal member level.
   - name: "@everyone"
-    permissions: [view_channel, read_message_history]
+    permissions: preset:member # see starters/presets.yaml
 
 categories:
+  # Read-only for everyone except Mods (and Admins, who can do anything).
   - name: Info
     overwrites:
       "@everyone": { deny: [send_messages, create_public_threads, send_messages_in_threads] }
       Mod: { allow: [send_messages] }
+      Muted: { deny: [preset:muted] }
     channels:
       - name: welcome
-        topic: Say hi! Read #rules, then ask a Mod for the Member role.
+        topic: Say hi! Read #rules, then jump into Chat or Voice.
       - name: rules
         topic: Be kind. No cheating, no spam, no NSFW.
       - name: announcements
         topic: Server news, events and game nights.
 
-  # Members-only from here down: `private: true` hides the category from
-  # @everyone, and the Member overwrite lets members back in.
+  # Open to everyone. The Muted overwrite takes away talking, reacting and
+  # threads. Don't add role overwrites here that *allow* those permissions:
+  # Discord applies every role's allow after every role's deny, so an allow
+  # for a role a muted person also has would cancel the mute.
   - name: Chat
-    private: true
     overwrites:
-      Member: { allow: [view_channel] }
-      Mod: { allow: [view_channel] }
       Muted: { deny: [preset:muted] }
     channels:
       - name: general
@@ -95,10 +99,7 @@ categories:
       - name: off-topic
 
   - name: LFG
-    private: true
     overwrites:
-      Member: { allow: [view_channel] }
-      Mod: { allow: [view_channel] }
       Muted: { deny: [preset:muted] }
     channels:
       - name: looking-for-group
@@ -107,10 +108,7 @@ categories:
 
   # One channel per game. Add, rename or remove freely.
   - name: Games
-    private: true
     overwrites:
-      Member: { allow: [view_channel] }
-      Mod: { allow: [view_channel] }
       Muted: { deny: [preset:muted] }
     channels:
       - name: minecraft
@@ -118,10 +116,7 @@ categories:
       - name: fortnite
 
   - name: Voice
-    private: true
     overwrites:
-      Member: { allow: [view_channel] }
-      Mod: { allow: [view_channel] }
       Muted: { deny: [preset:muted] }
     channels:
       - name: Lobby
