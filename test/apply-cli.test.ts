@@ -62,7 +62,7 @@ const snapshotDir = (s: Setup) => path.join(s.dir, ".disco-seed", "snapshots", s
 async function plan(s: Setup, file = GAMING): Promise<string> {
   const io = memoryIO(s.dir);
   await runPlan(file, {}, io, deps(s));
-  return io.out.at(-1) ?? "";
+  return io.out.find((l) => /^(Plan: |No changes\.)/.test(l)) ?? "";
 }
 
 describe("disco-seed apply", () => {
@@ -70,7 +70,9 @@ describe("disco-seed apply", () => {
     const s = setup();
     expect(await runApply(GAMING, { yes: true }, s.io, deps(s))).toBe(ExitCode.Ok);
     const out = s.io.out;
-    expect(out).toContain("Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items.");
+    expect(out).toContain(
+      "Plan: 28 to create, 2 to update (6 fields), 1 reorder, 0 to delete. 4 unmanaged items.",
+    );
     expect(out).toContain(
       `Snapshot: ${path.join(".disco-seed", "snapshots", s.gid, `${STAMP}.yaml`)}`,
     );

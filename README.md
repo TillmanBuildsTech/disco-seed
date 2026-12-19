@@ -7,10 +7,11 @@ the same roles, categories, channels and permissions every time. Disco Seed lets
 you describe the whole server in a single file, start from a **starter pack**,
 and tweak only what you want.
 
-> **Status: milestone 3 (apply).** Disco Seed can validate a config, show
+> **Status: milestone 4 (prune).** Disco Seed can validate a config, show
 > exactly what it would change on your server (`plan`), make those changes
-> (`apply`, with a snapshot first so you can undo them) and write an existing
-> server out as a config (`export`).
+> (`apply`, with a snapshot first so you can undo them), delete what isn't in
+> your config when you ask it to (`prune`) and write an existing server out as
+> a config (`export`).
 
 ## Requirements
 
@@ -69,7 +70,15 @@ Without `npm link`, run `node dist/index.js` wherever this README says `disco-se
    disco-seed apply servers/my-server.yaml
    ```
 
-6. Done. You can kick the bot from your server now if you like
+6. Optional: remove what isn't in your config, such as the "Text Channels" and
+   "Voice Channels" categories Discord creates for a new server. `apply` never
+   deletes anything; `prune` lists those items and deletes only the ones you pick:
+
+   ```sh
+   disco-seed prune servers/my-server.yaml
+   ```
+
+7. Done. You can kick the bot from your server now if you like
    (Server Settings → Members, or right-click it → Kick).
 
 ## Create your bot (one time, ~5 minutes)
@@ -115,12 +124,18 @@ Channels
   ~ #general in Chat
       topic: (none) → "Anything goes (within the rules)."
 
-Not in your config (left alone — review by hand; `disco-seed prune` comes later)
+Not in your config (left alone — review by hand, or remove with `disco-seed prune`)
   ! category Text Channels
   ! channel #general in Text Channels
 
-Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items.
+Plan: 28 to create, 2 to update (7 fields), 1 reorder, 0 to delete. 4 unmanaged items.
+
+Looks good? Apply it with:
+  disco-seed apply servers/my-server.yaml --server 123456789012345678
 ```
+
+The plan ends with the command to run next: `apply` when there are changes,
+or `prune` when the only differences are items not in your config.
 
 - `+` creates, `~` updates (with `field: before → after`; permissions are shown
   as names added `+` or removed `-`), `✗` is something the bot cannot do (fix it
@@ -128,6 +143,12 @@ Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items.
 - A permission change of more than 8 permissions is summarized, for example
   `permissions: +1 -14 (adds manage_events; removes send_messages, connect, speak, … 11 more)`.
   Add `--verbose` to `plan` or `apply` to see every name.
+- The last line counts items to create; items to update (roles, channels and
+  server settings), with the number of changed fields in brackets (a changed
+  overwrites list counts as one field); role and channel order changes
+  (left out when there are none); and deletions. `apply` asks about the total
+  number of changes it will send to Discord, so `Apply 31 changes` matches the
+  plan above (28 + 2 + 1).
 - Items are matched by name (case-insensitive); channels within their category.
   Use `was: <old name>` to rename instead of creating a new item.
 - Fields you leave out of the config are never changed. On the categories and
@@ -136,7 +157,8 @@ Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items.
   they are.
 - Roles, categories and channels on the server that are not in your config are
   left alone and listed at the end (set `options.warn_unmanaged: false` to hide
-  them). Positions of those items are ignored.
+  them). Positions of those items are ignored. `plan` and `apply` never delete
+  them; [`prune`](#pruning) does, but only when you ask.
 
 ## Applying
 
@@ -161,9 +183,98 @@ with `✓ Applied 31 changes`.
   refuses unless you pass `--yes` (exit code 5).
 - `--server <id>` picks the server, the same way as for `plan`.
 
+## Pruning
+
+`disco-seed prune <file>` deletes roles, categories and channels that are on your
+server but not in your config: the items `plan` lists under "Not in your config".
+It is a separate command on purpose: `plan` and `apply` never delete anything.
+
+Run `apply` first. If your config still has changes pending, prune says so: it
+matches channels by name within their category, so a channel your config puts in
+a different category counts as not in your config until `apply` has created it
+there.
+
+### In a terminal
+
+Prune lists what it could delete, and what it keeps and why, then lets you pick:
+
+```
+Pruning servers/my-server.yaml against "My Server" (123456789012345678)
+
+Roles
+  - Old Role
+
+Categories
+  - Text Channels
+      └ #general
+  - Voice Channels
+      └ General (voice)
+
+Kept (prune never deletes these)
+  role Disco Seed: the bot's own role
+
+Deleting a category also deletes the channels listed under it. A channel can also be deleted on its own.
+
+◆  Pick what to delete (space to select, enter to continue)
+│  ◻ role Old Role
+│  ◻ category Text Channels  (also deletes #general)
+│  ◻   └ #general
+│  ◻ category Voice Channels  (also deletes General (voice))
+│  ◻   └ General (voice)
+```
+
+Nothing is selected to start with. Picking nothing deletes nothing. Then it
+shows what you picked and asks once more (default No):
+`Delete 2 items from My Server? Messages in deleted channels can't be recovered, even from a snapshot.`
+
+### In scripts
+
+Without a terminal, prune refuses unless you pass `--yes`, and `--yes` needs to
+know what to delete:
+
+- `--all` deletes everything prune lists.
+- `--only <name>` deletes one item; repeat it for more. `<name>` is
+  `role:Name`, `category:Name`, `channel:Category/name` (`channel:name` for a
+  channel outside any category), or just the name if only one item has it.
+  Names are case-insensitive and a leading `#` is fine. A name that matches
+  several items is refused and the matches are listed. `--only` on a category
+  also deletes its channels.
+
+```sh
+disco-seed prune servers/my-server.yaml --yes --all
+disco-seed prune servers/my-server.yaml --yes --only "category:Text Channels" --only "role:Old Role"
+```
+
+`--yes` without `--all` or `--only` is refused (exit code 5), in a terminal too.
+`--only` or `--all` without `--yes` skips the picker but still asks to confirm.
+
+### What prune never deletes
+
+- `@everyone`, roles managed by bots and integrations (such as the bot's own role
+  and Server Booster), and any other role the bot has.
+- Roles at or above the bot's highest role ("can't delete: above the bot's role").
+- The server's system messages, rules, community updates, safety alerts and AFK
+  channels, and the categories that hold them.
+- Anything in your config.
+
+These are listed under "Kept" with the reason.
+
+### Safety
+
+- Before the first delete, prune saves a [snapshot](#snapshots-and-undo)
+  (`--no-snapshot` skips it). Applying the snapshot creates the deleted roles,
+  categories and channels again with their settings and permissions, but
+  **messages in deleted channels are gone for good**, and members lose the
+  deleted roles (applying the snapshot recreates a role, not who had it).
+- Channels are deleted first, then categories, then roles. If a delete fails,
+  prune stops there with exit code 4 and tells you what was deleted; run it again
+  to finish.
+- Afterwards it reads the server once more and warns if anything it deleted is
+  still there.
+
 ## Snapshots and undo
 
-Before its first change, `apply` saves your server to
+Before its first change, `apply` (and `prune`) saves your server to
 `.disco-seed/snapshots/<server id>/<UTC time>.yaml` (and a `.json` file next to it
 with the raw data Discord returned). The folder is relative to where you run the
 command and is git-ignored. The YAML file is a normal Disco Seed config that
@@ -177,8 +288,10 @@ describes the server as it was, and its first lines say how to put it back:
 ```
 
 Applying a snapshot sets every role, category, channel and server setting it lists
-back to how it was, including permissions. It does not delete things that were
-created after it was taken (Disco Seed never deletes yet); remove those by hand.
+back to how it was, including permissions, and creates the ones that were deleted
+since (without their messages). It does not delete things that were created after
+it was taken (`apply` never deletes); run `disco-seed prune` with the snapshot to
+remove those.
 
 - No snapshot is saved when there is nothing to change, or by `plan`.
 - The newest 20 snapshots per server are kept; older ones are deleted.
@@ -243,12 +356,12 @@ servers/hangout.yaml:13:34 unknown permission "priority_speeker" (did you mean "
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success (for `apply`: everything applied, or nothing to do) |
+| 0 | Success (for `apply`: everything applied, or nothing to do; for `prune`: deleted what you picked, or nothing to delete) |
 | 1 | Unexpected failure, or apply could not save its snapshot (nothing was changed) |
 | 2 | Invalid config |
 | 3 | Discord could not be reached: missing or rejected token, or the bot is not in the server |
-| 4 | `apply` stopped at a failed change; the ones before it were made. Fix it and run apply again |
-| 5 | `apply` was not confirmed: you answered No, or there was no terminal and no `--yes` |
+| 4 | `apply` or `prune` stopped at a failed change; the ones before it were made. Fix it and run the command again |
+| 5 | Not confirmed: you answered No, there was no terminal and no `--yes`, or `prune --yes` had no `--all`/`--only` (or an `--only` name didn't match exactly one item) |
 | 10 | `plan --detailed-exitcode`: the plan has changes |
 
 ## Commands
@@ -258,6 +371,7 @@ servers/hangout.yaml:13:34 unknown permission "priority_speeker" (did you mean "
 | `disco-seed validate <file>` | Load the file and everything it extends, check it, print a summary or every error. |
 | `disco-seed plan <file> [--server <id>] [--detailed-exitcode] [--verbose]` | Read your server and show what `apply` would change. Read-only. |
 | `disco-seed apply <file> [--server <id>] [--yes] [--no-snapshot] [--verbose]` | Show the plan, ask, save a snapshot and make the changes. |
+| `disco-seed prune <file> [--server <id>] [--yes] [--all] [--only <name>]... [--no-snapshot] [--verbose]` | List what's on your server but not in the config, pick what to delete, confirm, save a snapshot and delete it. `--verbose` also shows the changes your config has pending. |
 | `disco-seed export [--server <id>] [-o file]` | Write your server as a config (stdout by default). Read-only. |
 | `disco-seed invite` | Print the link that adds your bot to a server. |
 | `disco-seed schema [-o path]` | Write the JSON Schema (default `schema/disco-seed.schema.json`, `-` for stdout). |
@@ -391,8 +505,8 @@ all role allows, so an allow for a role a muted person also has cancels the mute
 
 ## Roadmap
 
-- **Milestone 4: prune.** `disco-seed prune` deletes the unmanaged items a plan
-  lists, after you confirm each one by name.
+- ~~**Milestone 4: prune.**~~ Done: `disco-seed prune` deletes the unmanaged
+  items a plan lists, after you pick and confirm them.
 - **Community features.** Rules channel, welcome screen and onboarding.
 - **More starter packs.** Friends and family.
 - **After v1: seed other bots.** Discord requires a person to authorize every
@@ -428,6 +542,7 @@ src/model/      server-state types, permission codec, normalizer
 src/discord/    DiscordPort interface, REST adapter, live-state reader
 src/plan/       matcher, differ (desired vs live) and plan renderer
 src/apply/      executor (runs a plan through the DiscordPort) and snapshots
+src/prune/      what prune may delete, protections, --only matching
 src/export/     exporter (live server → config YAML)
 starters/       bundled starter packs and permission presets
 schema/         generated JSON Schema

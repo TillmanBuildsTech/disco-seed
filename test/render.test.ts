@@ -1,7 +1,7 @@
 import { createColors } from "picocolors";
 import { describe, expect, it } from "vitest";
-import { PlanRenderer } from "../src/plan/render.ts";
-import type { Plan } from "../src/plan/types.ts";
+import { PlanRenderer, summarizeChanges } from "../src/plan/render.ts";
+import type { Change, Plan } from "../src/plan/types.ts";
 import { FakeDiscord } from "./fake-discord.ts";
 import { gaming, matchingServer, planAgainst, state } from "./plan-helpers.ts";
 
@@ -19,7 +19,7 @@ describe("PlanRenderer", () => {
     const text = render(await planAgainst(desired, fake, gid), desired);
     expect(text).toMatchSnapshot();
     expect(text.split("\n").at(-1)).toBe(
-      "Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items.",
+      "Plan: 28 to create, 2 to update (6 fields), 1 reorder, 0 to delete. 4 unmanaged items.",
     );
   });
 
@@ -82,13 +82,13 @@ describe("PlanRenderer", () => {
         '      topic: "Old" → "New"',
         "      permissions: sync with category",
         "",
-        "Not in your config (left alone — review by hand; `disco-seed prune` comes later)",
+        "Not in your config (left alone — review by hand, or remove with `disco-seed prune`)",
         "  ! category Text Channels",
         "  ! category Voice Channels",
         "  ! channel #general in Text Channels",
         "  ! channel General (voice) in Voice Channels",
         "",
-        "Plan: 0 to create, 3 to update, 0 to delete. 4 unmanaged items.",
+        "Plan: 0 to create, 3 to update (5 fields), 0 to delete. 4 unmanaged items.",
       ].join("\n"),
     );
   });
@@ -195,5 +195,71 @@ describe("PlanRenderer", () => {
       plan,
     );
     expect(lines.join("\n")).toContain("\u001b[32m  + A\u001b[39m");
+  });
+});
+
+describe("plan summary line", () => {
+  const field = { field: "name", before: "a", after: "b" };
+  const create: Change = {
+    kind: "createRole",
+    phase: 1,
+    key: "role:a",
+    role: { key: "role:a", name: "A", position: 1 },
+  };
+  const update = (n: number): Change => ({
+    kind: "updateRole",
+    phase: 1,
+    key: "role:b",
+    id: "1",
+    name: "B",
+    fields: Array.from({ length: n }, () => field),
+  });
+  const reorderRoles: Change = { kind: "reorderRoles", phase: 2, order: [], before: [] };
+  const reorderCategories: Change = {
+    kind: "reorderChannels",
+    phase: 5,
+    scope: { type: "categories" },
+    order: [],
+    before: [],
+  };
+  const reorderChannels: Change = {
+    kind: "reorderChannels",
+    phase: 5,
+    scope: { type: "channels", parent: null },
+    order: [],
+    before: [],
+  };
+  const guild: Change = { kind: "updateGuild", phase: 6, fields: [field, field, field] };
+  const del: Change = { kind: "deleteRole", phase: 7, key: "role:c", id: "2", name: "C" };
+
+  it("leaves out fields when nothing is updated, and reorders when there are none", () => {
+    expect(summarizeChanges([create])).toBe("1 to create, 0 to update, 0 to delete");
+  });
+
+  it("says 1 field and 1 reorder in the singular", () => {
+    expect(summarizeChanges([update(1), reorderRoles])).toBe(
+      "0 to create, 1 to update (1 field), 1 reorder, 0 to delete",
+    );
+  });
+
+  it("adds up fields across updates and counts every reorder", () => {
+    expect(
+      summarizeChanges([
+        create,
+        update(2),
+        guild,
+        reorderRoles,
+        reorderCategories,
+        reorderChannels,
+        del,
+      ]),
+    ).toBe("1 to create, 2 to update (5 fields), 3 reorders, 1 to delete");
+  });
+
+  it("is the last line of a rendered plan", () => {
+    const plan: Plan = { changes: [update(1), reorderRoles], warnings: [], blocked: [] };
+    expect(render(plan, state("version: 1")).split("\n").at(-1)).toBe(
+      "Plan: 0 to create, 1 to update (1 field), 1 reorder, 0 to delete.",
+    );
   });
 });

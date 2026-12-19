@@ -46,11 +46,11 @@ Server settings
       system_channel: general → welcome
       afk_channel: (none) → AFK
 
-Not in your config (left alone — review by hand; \`disco-seed prune\` comes later)
+Not in your config (left alone — review by hand, or remove with \`disco-seed prune\`)
   ! category Text Channels
   ! category Voice Channels
   ! channel #general in Text Channels
   ! channel General (voice) in Voice Channels
 
-Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items."
+Plan: 28 to create, 2 to update (6 fields), 1 reorder, 0 to delete. 4 unmanaged items."
 `;

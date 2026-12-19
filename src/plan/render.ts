@@ -58,7 +58,7 @@ const SECTIONS: Array<{ title: string; phases: number[] }> = [
 ];
 
 export const UNMANAGED_HEADING =
-  "Not in your config (left alone — review by hand; `disco-seed prune` comes later)";
+  "Not in your config (left alone — review by hand, or remove with `disco-seed prune`)";
 
 const VOICE_KINDS = new Set<ChannelChangeKind>(["voice", "stage"]);
 
@@ -115,11 +115,14 @@ export class PlanRenderer {
     return lines;
   }
 
+  /**
+   * The last line of a plan, e.g.
+   * `Plan: 28 to create, 2 to update (7 fields), 1 reorder, 0 to delete. 4 unmanaged items.`
+   * "update" counts role, channel and server-settings updates; "(N fields)" counts their
+   * changed fields (an overwrites change counts as one field, however many targets it
+   * touches); reorders count role and channel order changes and are left out when 0.
+   */
   summary(plan: Plan, unmanaged: number): string {
-    const count = (pred: (ch: Change) => boolean) => plan.changes.filter(pred).length;
-    const creates = count((ch) => ch.kind === "createRole" || ch.kind === "createChannel");
-    const deletes = count((ch) => ch.kind === "deleteRole" || ch.kind === "deleteChannel");
-    const updates = plan.changes.length - creates - deletes;
     const extra: string[] = [];
     if (plan.blocked.length > 0) extra.push(`${plan.blocked.length} blocked.`);
     if (unmanaged > 0) extra.push(`${plural(unmanaged, "unmanaged item")}.`);
@@ -128,7 +131,7 @@ export class PlanRenderer {
       if (plan.blocked.length > 0) return this.c.red(`No changes can be made.${tail}`);
       return this.c.green(`No changes. Server matches ${this.source}.`) + tail;
     }
-    return `${this.c.bold("Plan:")} ${creates} to create, ${updates} to update, ${deletes} to delete.${tail}`;
+    return `${this.c.bold("Plan:")} ${summarizeChanges(plan.changes)}.${tail}`;
   }
 
   private change(ch: Change): string[] {
@@ -173,7 +176,7 @@ export class PlanRenderer {
       case "deleteChannel":
         return [
           c.red(
-            `  - ${ch.channelKind === "category" ? ch.name : this.channelLabel(ch.name, ch.channelKind, null)}`,
+            `  - ${ch.channelKind === "category" ? ch.name : `${this.channelLabel(ch.name, ch.channelKind, null)}${ch.parentName ? ` in ${ch.parentName}` : ""}`}`,
           ),
         ];
     }
@@ -326,6 +329,45 @@ export class PlanRenderer {
         return w.message;
     }
   }
+}
+
+/**
+ * Counts for a plan summary: `28 to create, 2 to update (7 fields), 1 reorder, 0 to delete`.
+ * See PlanRenderer.summary for what each number counts.
+ */
+export function summarizeChanges(changes: readonly Change[]): string {
+  let creates = 0;
+  let updates = 0;
+  let fields = 0;
+  let reorders = 0;
+  let deletes = 0;
+  for (const ch of changes) {
+    switch (ch.kind) {
+      case "createRole":
+      case "createChannel":
+        creates++;
+        break;
+      case "updateRole":
+      case "updateChannel":
+      case "updateGuild":
+        updates++;
+        fields += ch.fields.length;
+        break;
+      case "reorderRoles":
+      case "reorderChannels":
+        reorders++;
+        break;
+      case "deleteRole":
+      case "deleteChannel":
+        deletes++;
+        break;
+    }
+  }
+  const parts = [`${creates} to create`];
+  parts.push(updates > 0 ? `${updates} to update (${plural(fields, "field")})` : "0 to update");
+  if (reorders > 0) parts.push(plural(reorders, "reorder"));
+  parts.push(`${deletes} to delete`);
+  return parts.join(", ");
 }
 
 function kindSuffix(kind: ChannelChangeKind): string {

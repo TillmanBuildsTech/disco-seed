@@ -116,7 +116,7 @@ function realisticServer() {
     channels: [lobby, forum, welcome, info, news, voice, stage, loose, thread, media],
     members: new Map([[BOT_USER_ID, member(BOT_USER_ID, [bot.id, memberRole.id])]]),
   });
-  return { fake, gid, admin, bot, welcome, lobby };
+  return { fake, gid, admin, bot, memberRole, welcome, lobby };
 }
 
 describe("StateReader", () => {
@@ -145,10 +145,11 @@ describe("StateReader", () => {
   });
 
   it("works out the bot's reach from its roles", async () => {
-    const { fake, gid } = realisticServer();
+    const { fake, gid, bot, memberRole } = realisticServer();
     const live = await new StateReader(fake).read(gid);
     expect(live.botReach).toEqual({
       userId: BOT_USER_ID,
+      roleIds: [bot.id, memberRole.id],
       highestPosition: 4,
       highestRoleName: "Disco Seed",
       permissions: 8n | p("send_messages", "view_channel"),

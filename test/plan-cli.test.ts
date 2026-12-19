@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { inviteUrl, runInvite } from "../src/cli/commands/invite.ts";
-import { type PlanDeps, runPlan } from "../src/cli/commands/plan.ts";
+import { nextStep, type PlanDeps, runPlan } from "../src/cli/commands/plan.ts";
 import { loadDotEnv, readGuildId, readToken } from "../src/cli/env.ts";
 import { createApp } from "../src/cli/index.ts";
 import { ExitCode } from "../src/cli/io.ts";
@@ -40,7 +40,14 @@ describe("disco-seed plan", () => {
     expect(d.tokens).toEqual([TOKEN]);
     expect(io.err).toEqual([`Using "Squad" (${gid}), the only server the bot is in.`]);
     expect(io.out[0]).toBe(`Planning starters/gaming.yaml against "Squad" (${gid})`);
-    expect(io.out.at(-1)).toBe("Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items.");
+    expect(io.out.slice(-3)).toEqual([
+      "",
+      "Looks good? Apply it with:",
+      `  disco-seed apply starters/gaming.yaml --server ${gid}`,
+    ]);
+    expect(io.out.at(-4)).toBe(
+      "Plan: 28 to create, 2 to update (6 fields), 1 reorder, 0 to delete. 4 unmanaged items.",
+    );
     expect(fake.writes).toEqual([]);
   });
 
@@ -117,6 +124,26 @@ describe("disco-seed plan", () => {
     expect(d.tokens).toEqual([]);
   });
 
+  it("suggests prune when only unmanaged items are left", async () => {
+    const { fake, gid } = await matchingServer(gaming());
+    const io = memoryIO();
+    expect(await runPlan("starters/gaming.yaml", {}, io, deps(fake))).toBe(ExitCode.Ok);
+    expect(io.out.slice(-3)).toEqual([
+      "",
+      "To remove the items not in your config:",
+      `  disco-seed prune starters/gaming.yaml --server ${gid}`,
+    ]);
+  });
+
+  it("suggests nothing when the server matches, and quotes paths with spaces", () => {
+    const empty = { changes: [], warnings: [], blocked: [] };
+    expect(nextStep(empty, "servers/x.yaml", "1")).toEqual([]);
+    const changed = { ...empty, changes: [{} as never] };
+    expect(nextStep(changed, "my servers/x.yaml", "1").at(-1)).toBe(
+      '  disco-seed apply "my servers/x.yaml" --server 1',
+    );
+  });
+
   it("supports --detailed-exitcode", async () => {
     const desired = gaming();
     const { fake } = await matchingServer(desired);
@@ -145,7 +172,7 @@ describe("disco-seed plan", () => {
         gid,
       ]);
       expect(process.exitCode).toBe(ExitCode.Ok);
-      expect(io.out.at(-1)).toMatch(/^Plan: /);
+      expect(io.out.some((l) => l.startsWith("Plan: "))).toBe(true);
     } finally {
       process.exitCode = previous;
     }
