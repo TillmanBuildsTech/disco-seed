@@ -7,9 +7,10 @@ the same roles, categories, channels and permissions every time. Disco Seed lets
 you describe the whole server in a single file, start from a **starter pack**,
 and tweak only what you want.
 
-> **Status: milestone 2 (plan).** Disco Seed can validate a config and show
-> exactly what it would change on your server (`plan`). It never writes to
-> Discord yet; `apply` comes in milestone 3.
+> **Status: milestone 3 (apply).** Disco Seed can validate a config, show
+> exactly what it would change on your server (`plan`), make those changes
+> (`apply`, with a snapshot first so you can undo them) and write an existing
+> server out as a config (`export`).
 
 ## Requirements
 
@@ -21,7 +22,9 @@ and tweak only what you want.
 Disco Seed runs on your computer and talks to Discord through **your own bot**.
 You create a bot once in the Discord Developer Portal, put its token in a `.env`
 file next to Disco Seed, and invite the bot to the server you want to set up.
-Nobody else's bot or server is involved, and you can kick the bot when you are done.
+Nobody else's bot or server is involved. The bot only acts while you run a
+command; once your server looks the way you want, you can kick it (invite it
+again the next time you want to change something).
 
 ## Quick start
 
@@ -59,7 +62,15 @@ Without `npm link`, run `node dist/index.js` wherever this README says `disco-se
    disco-seed plan servers/my-server.yaml
    ```
 
-5. `disco-seed apply` makes the changes. **Coming in milestone 3.**
+5. Make the changes. `apply` shows the same plan, asks before it changes
+   anything, and saves a [snapshot](#snapshots-and-undo) of your server first:
+
+   ```sh
+   disco-seed apply servers/my-server.yaml
+   ```
+
+6. Done. You can kick the bot from your server now if you like
+   (Server Settings → Members, or right-click it → Kick).
 
 ## Create your bot (one time, ~5 minutes)
 
@@ -96,8 +107,8 @@ An excerpt of `plan` for the gaming pack against a server that already has a #ge
 Roles
   + Admin  #e74c3c, hoisted, administrator
   ~ @everyone
-      permissions: -create_instant_invite -send_messages
-  ~ role order: Admin, Mod, Member, LFG, Muted
+      permissions: +use_application_commands +create_public_threads +send_messages_in_threads -create_instant_invite
+  ~ role order: Admin, Mod, Regular, LFG, Muted
 
 Channels
   + #welcome in Info
@@ -114,6 +125,9 @@ Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items.
 - `+` creates, `~` updates (with `field: before → after`; permissions are shown
   as names added `+` or removed `-`), `✗` is something the bot cannot do (fix it
   and run `plan` again), `!` is a warning.
+- A permission change of more than 8 permissions is summarized, for example
+  `permissions: +1 -14 (adds manage_events; removes send_messages, connect, speak, … 11 more)`.
+  Add `--verbose` to `plan` or `apply` to see every name.
 - Items are matched by name (case-insensitive); channels within their category.
   Use `was: <old name>` to rename instead of creating a new item.
 - Fields you leave out of the config are never changed. On the categories and
@@ -123,6 +137,69 @@ Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items.
 - Roles, categories and channels on the server that are not in your config are
   left alone and listed at the end (set `options.warn_unmanaged: false` to hide
   them). Positions of those items are ignored.
+
+## Applying
+
+`disco-seed apply <file>` reads your server, prints the plan and asks
+`Apply 31 changes to My Server?` (default No). Then it saves a snapshot and makes
+the changes in this order: roles, role order, categories, channels (with their
+permissions), channel order, server settings. It shows progress per step and ends
+with `✓ Applied 31 changes`.
+
+- **If something fails** (for example Discord answers "Missing Permissions"), apply
+  stops at that change and tells you what was done and what failed:
+  `✗ Stopped after 12 of 31 changes: create category Staff failed: Missing Permissions (Discord error 50013, HTTP 403)`.
+  Nothing is rolled back. Fix the problem and run the same `apply` again: it plans
+  from scratch, so it only does what is left.
+- **Blocked items** (for example a role above the bot's role) are skipped and
+  listed; everything else is applied.
+- **Roles** end up in your config's order, right below the bot's role. Roles that
+  are not in your config keep their place between them.
+- After applying, Disco Seed reads the server once more and warns if anything still
+  differs from your config.
+- `--yes` applies without asking. Without a terminal to ask in (scripts, CI), apply
+  refuses unless you pass `--yes` (exit code 5).
+- `--server <id>` picks the server, the same way as for `plan`.
+
+## Snapshots and undo
+
+Before its first change, `apply` saves your server to
+`.disco-seed/snapshots/<server id>/<UTC time>.yaml` (and a `.json` file next to it
+with the raw data Discord returned). The folder is relative to where you run the
+command and is git-ignored. The YAML file is a normal Disco Seed config that
+describes the server as it was, and its first lines say how to put it back:
+
+```yaml
+# Disco Seed snapshot of "My Server" (123456789012345678)
+# Taken 2026-12-18T23:25:09Z, before applying servers/my-server.yaml.
+# Restore with: disco-seed apply .disco-seed/snapshots/123456789012345678/2026-12-18T23-25-09Z.yaml --server 123456789012345678
+# Raw API data: 2026-12-18T23-25-09Z.json next to this file.
+```
+
+Applying a snapshot sets every role, category, channel and server setting it lists
+back to how it was, including permissions. It does not delete things that were
+created after it was taken (Disco Seed never deletes yet); remove those by hand.
+
+- No snapshot is saved when there is nothing to change, or by `plan`.
+- The newest 20 snapshots per server are kept; older ones are deleted.
+- `--no-snapshot` skips it. If the snapshot cannot be saved, apply stops before it
+  changes anything.
+
+## Export an existing server
+
+`disco-seed export` writes your server as a config, to the screen or to a file:
+
+```sh
+disco-seed export -o servers/my-server.yaml
+disco-seed plan servers/my-server.yaml      # No changes. Server matches servers/my-server.yaml.
+```
+
+Use it to start from a server you set up by hand, or to keep a copy. Defaults are
+left out to keep the file short. Roles managed by bots and integrations are left out
+(Disco Seed cannot edit them; their channel permissions are kept as they are).
+If something cannot be written as config, such as two channels with the same name in
+one category, it is left out and noted at the top of the file. If Discord accepted a
+name the config rules reject, export still writes it and tells you what to fix.
 
 ## Extending a starter
 
@@ -162,19 +239,28 @@ servers/hangout.yaml:13:34 unknown permission "priority_speeker" (did you mean "
 ✗ servers/hangout.yaml has 1 error
 ```
 
-Exit codes: 0 success, 1 unexpected failure, 2 invalid config, 3 Discord could
-not be reached (missing or rejected token, or the bot is not in the server).
-`plan --detailed-exitcode` exits 10 when there are changes.
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success (for `apply`: everything applied, or nothing to do) |
+| 1 | Unexpected failure, or apply could not save its snapshot (nothing was changed) |
+| 2 | Invalid config |
+| 3 | Discord could not be reached: missing or rejected token, or the bot is not in the server |
+| 4 | `apply` stopped at a failed change; the ones before it were made. Fix it and run apply again |
+| 5 | `apply` was not confirmed: you answered No, or there was no terminal and no `--yes` |
+| 10 | `plan --detailed-exitcode`: the plan has changes |
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `disco-seed validate <file>` | Load the file and everything it extends, check it, print a summary or every error. |
-| `disco-seed plan <file> [--server <id>] [--detailed-exitcode]` | Read your server and show what `apply` would change. Read-only. |
+| `disco-seed plan <file> [--server <id>] [--detailed-exitcode] [--verbose]` | Read your server and show what `apply` would change. Read-only. |
+| `disco-seed apply <file> [--server <id>] [--yes] [--no-snapshot] [--verbose]` | Show the plan, ask, save a snapshot and make the changes. |
+| `disco-seed export [--server <id>] [-o file]` | Write your server as a config (stdout by default). Read-only. |
 | `disco-seed invite` | Print the link that adds your bot to a server. |
 | `disco-seed schema [-o path]` | Write the JSON Schema (default `schema/disco-seed.schema.json`, `-` for stdout). |
-| `disco-seed apply <file>` | Make the changes. **Coming in milestone 3.** |
 
 ## Editor autocompletion
 
@@ -207,7 +293,7 @@ roles:                             # highest first
     hoist: true
     mentionable: false
     permissions: [administrator]
-  - name: Member
+  - name: Regular
     permissions: preset:member     # a preset, a permission, or a list mixing both
   - name: "@everyone"              # only permissions can be set on @everyone
     permissions: [view_channel, read_message_history]
@@ -243,7 +329,8 @@ options:
 - Role and category names are unique (case-insensitive); channel names are unique
   within their category.
 - Text, announcement and forum channel names must be lowercase with no spaces
-  (Discord would rename them otherwise).
+  (Discord would rename them otherwise). Emoji, accents and other scripts are fine
+  (`📢-news`, `café`).
 - Overwrite targets must be a role defined under `roles`, `@everyone`, or
   `user:<snowflake>`. A target may not both allow and deny the same permission.
 - A synced channel (the default) cannot have its own overwrites; set `sync: false`
@@ -287,7 +374,33 @@ Seed.
 
 | Pack | For |
 | --- | --- |
-| [`starters/gaming.yaml`](starters/gaming.yaml) | A gaming group: Info, Chat, LFG, per-game channels, voice squads and a private Staff area. New joiners can only read Info until given Member. |
+| [`starters/gaming.yaml`](starters/gaming.yaml) | A gaming group: Info, Chat, LFG, per-game channels, voice squads and a private Staff area. |
+
+The gaming pack is open: `@everyone` has the normal member permissions
+(`preset:member`), so anyone who joins can chat, react, start threads and use voice
+straight away, and nobody has to hand out a role first. Info is read-only except
+for Mods and Admins, and Staff is visible only to Mods and Admins. Give someone
+**Muted** to take away talking, reacting, threads and speaking in voice everywhere.
+**Regular** is optional: a colour for your regulars plus two small perks (external
+stickers, creating invites). **LFG** is a role people can @mention to find a group.
+
+Muted works through overwrites on each category that deny those permissions to the
+Muted role. If you add your own role overwrites to those categories, do not *allow*
+any of the muted permissions there: Discord applies all role denies first and then
+all role allows, so an allow for a role a muted person also has cancels the mute.
+
+## Roadmap
+
+- **Milestone 4: prune.** `disco-seed prune` deletes the unmanaged items a plan
+  lists, after you confirm each one by name.
+- **Community features.** Rules channel, welcome screen and onboarding.
+- **More starter packs.** Friends and family.
+- **After v1: seed other bots.** Discord requires a person to authorize every
+  bot install, so Disco Seed can't add bots by itself. Instead, a `bots:` list
+  in the config would name each bot (for example a moderation or music bot)
+  with its invite link. `apply` would print or open each invite with your
+  server already selected, so it's one click per bot, and once a bot has joined,
+  the same file would give it roles and channel permissions.
 
 ## Development
 
@@ -314,6 +427,8 @@ src/config/     YAML loading with positions, extends/merge, zod schema, presets,
 src/model/      server-state types, permission codec, normalizer
 src/discord/    DiscordPort interface, REST adapter, live-state reader
 src/plan/       matcher, differ (desired vs live) and plan renderer
+src/apply/      executor (runs a plan through the DiscordPort) and snapshots
+src/export/     exporter (live server → config YAML)
 starters/       bundled starter packs and permission presets
 schema/         generated JSON Schema
 servers/        your own configs (git-ignored)

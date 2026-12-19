@@ -11,6 +11,11 @@ export interface ValidateDeps {
   presets?: PresetRegistry;
 }
 
+/** Lets tests fix the time used in exports and snapshot names. */
+export interface ApplyClock {
+  now?: () => Date;
+}
+
 export interface CompiledConfig {
   state: ServerState;
   warnings: Issue[];

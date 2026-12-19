@@ -3,20 +3,20 @@
 exports[`PlanRenderer > renders the gaming pack against a fresh server 1`] = `
 "Roles
   + Admin  #e74c3c, hoisted, administrator
-  + Mod  #3498db, hoisted, 21 permissions
-  + Member  #2ecc71, 13 permissions
+  + Mod  #3498db, hoisted, 23 permissions
+  + Regular  #2ecc71, create_instant_invite, use_external_stickers
   + LFG  #f1c40f, mentionable, no permissions
   + Muted  #7f8c8d, no permissions
   ~ @everyone
-      permissions: -create_instant_invite -add_reactions -stream -send_messages -embed_links -attach_files -use_external_emojis -connect -speak -use_vad -change_nickname
-  ~ role order: Admin, Mod, Member, LFG, Muted
+      permissions: +use_application_commands +create_public_threads +send_messages_in_threads -create_instant_invite
+  ~ role order: Admin, Mod, Regular, LFG, Muted
 
 Categories
-  + Info  2 overwrites
-  + Chat  4 overwrites
-  + LFG  4 overwrites
-  + Games  4 overwrites
-  + Voice  4 overwrites
+  + Info  3 overwrites
+  + Chat  1 overwrite
+  + LFG  1 overwrite
+  + Games  1 overwrite
+  + Voice  1 overwrite
   + Staff  2 overwrites
 
 Channels

@@ -2,7 +2,7 @@ import { DiscordAPIError, HTTPError, type REST } from "@discordjs/rest";
 import { Routes } from "discord-api-types/v10";
 import { describe, expect, it } from "vitest";
 import { AUDIT_REASON, DiscordAdapter, mapError } from "../src/discord/adapter.ts";
-import { ReachError } from "../src/discord/errors.ts";
+import { describeDiscordError, ReachError } from "../src/discord/errors.ts";
 
 const apiError = (status: number) =>
   new DiscordAPIError(
@@ -96,5 +96,23 @@ describe("DiscordAdapter", () => {
     await expect(new DiscordAdapter("t", rest).getGuild("77")).rejects.toThrow(
       "the bot is not in server 77",
     );
+  });
+
+  it("keeps Discord's own error on writes", async () => {
+    const missing = new DiscordAPIError(
+      { code: 50013, message: "Missing Permissions" },
+      50013,
+      403,
+      "PATCH",
+      "https://discord.com/api/v10/x",
+      {},
+    );
+    const { rest } = stubRest(() => missing);
+    const err = await new DiscordAdapter("t", rest).editRole("77", "1", {}).catch((e) => e);
+    expect(err).toBe(missing);
+    expect(describeDiscordError(err)).toEqual({
+      message: "Missing Permissions (Discord error 50013, HTTP 403)",
+      hint: expect.stringMatching(/Administrator/),
+    });
   });
 });

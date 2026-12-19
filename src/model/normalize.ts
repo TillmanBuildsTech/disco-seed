@@ -224,8 +224,10 @@ class NormalizeRun {
       `channel "${raw.name}" ${scope}`,
     );
 
-    if (SLUG_KINDS.has(kind) && (raw.name !== raw.name.toLowerCase() || /\s/.test(raw.name))) {
-      const slug = raw.name.trim().toLowerCase().replace(/\s+/g, "-");
+    // Discord lowercases these names and turns spaces into dashes; anything else it keeps,
+    // including emoji, accents and other scripts.
+    if (SLUG_KINDS.has(kind) && (raw.name !== raw.name.toLowerCase() || / /.test(raw.name))) {
+      const slug = raw.name.trim().toLowerCase().replace(/ +/g, "-");
       this.issues.error(
         this.input.locate([...at, "name"]),
         `${kind} channel names must be lowercase with no spaces; Discord would rename "${raw.name}" to "${slug}" (use name: ${slug})`,
