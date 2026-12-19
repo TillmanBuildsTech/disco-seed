@@ -213,14 +213,15 @@ Categories
 Kept (prune never deletes these)
   role Disco Seed: the bot's own role
 
-Deleting a category also deletes the channels listed under it. A channel can also be deleted on its own.
+Deleting a category also deletes its channels.
+A channel can also be deleted on its own.
 
 ◆  Pick what to delete (space to select, enter to continue)
 │  ◻ role Old Role
-│  ◻ category Text Channels  (also deletes #general)
-│  ◻   └ #general
-│  ◻ category Voice Channels  (also deletes General (voice))
-│  ◻   └ General (voice)
+│  ◻ category Text Channels (and its 1 channel)
+│  ◻ #general in Text Channels
+│  ◻ category Voice Channels (and its 1 channel)
+│  ◻ General (voice) in Voice Channels
 ```
 
 Nothing is selected to start with. Picking nothing deletes nothing. Then it

@@ -182,10 +182,10 @@ describe("prune candidates", () => {
     const offered = s.offered[0]?.map((o) => o.label.trim()) ?? [];
     expect(offered).toEqual([
       "role Old Role",
-      "category Text Channels",
-      "└ #general",
-      "category Voice Channels",
-      "└ General (voice)",
+      "category Text Channels (and its 1 channel)",
+      "#general in Text Channels",
+      "category Voice Channels (and its 1 channel)",
+      "General (voice) in Voice Channels",
       "#spare",
     ]);
     expect(s.io.out).toContain("Nothing deleted.");
@@ -214,16 +214,14 @@ describe("disco-seed prune: interactive", () => {
       { value: expect.any(String), label: "role Old Role" },
       {
         value: expect.any(String),
-        label: "category Text Channels",
-        hint: "also deletes #general",
+        label: "category Text Channels (and its 1 channel)",
       },
-      { value: expect.any(String), label: "  └ #general" },
+      { value: expect.any(String), label: "#general in Text Channels" },
       {
         value: expect.any(String),
-        label: "category Voice Channels",
-        hint: "also deletes General (voice)",
+        label: "category Voice Channels (and its 1 channel)",
       },
-      { value: expect.any(String), label: "  └ General (voice)" },
+      { value: expect.any(String), label: "General (voice) in Voice Channels" },
     ]);
     expect(s.questions).toEqual([
       "Delete 1 item from Gaming Community? Messages in deleted channels can't be recovered, even from a snapshot.",
@@ -239,7 +237,7 @@ describe("disco-seed prune: interactive", () => {
     const code = await prune(
       s,
       { snapshot: false },
-      { interactive: true, pick: ["category Text Channels"], confirm: true },
+      { interactive: true, pick: ["category Text Channels (and its 1 channel)"], confirm: true },
     );
     expect(code).toBe(ExitCode.Ok);
     const out = s.io.out.join("\n");
@@ -258,7 +256,7 @@ describe("disco-seed prune: interactive", () => {
     const code = await prune(
       s,
       {},
-      { interactive: true, pick: ["category Text Channels"], confirm: false },
+      { interactive: true, pick: ["category Text Channels (and its 1 channel)"], confirm: false },
     );
     expect(code).toBe(ExitCode.NotConfirmed);
     expect(s.io.err.at(-1)).toBe("Cancelled. Nothing was deleted.");
@@ -529,10 +527,10 @@ describe("pruneOptions", () => {
     const { live, raw } = await new StateReader(s.fake).readWithRaw(s.gid);
     const c = findCandidates({ plan: diff(desired, live), live, raw, desired });
     expect(pruneOptions(c).map((o) => [o.label, o.hint ?? ""])).toEqual([
-      ["category Text Channels", "also deletes #general"],
-      ["  └ #general", ""],
-      ["category Voice Channels", "also deletes General (voice)"],
-      ["  └ General (voice)", ""],
+      ["category Text Channels (and its 1 channel)", ""],
+      ["#general in Text Channels", ""],
+      ["category Voice Channels (and its 1 channel)", ""],
+      ["General (voice) in Voice Channels", ""],
       ["#loose", ""],
     ]);
   });
