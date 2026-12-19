@@ -40,7 +40,9 @@ describe("disco-seed plan", () => {
     expect(d.tokens).toEqual([TOKEN]);
     expect(io.err).toEqual([`Using "Squad" (${gid}), the only server the bot is in.`]);
     expect(io.out[0]).toBe(`Planning starters/gaming.yaml against "Squad" (${gid})`);
-    expect(io.out.at(-1)).toBe("Plan: 28 to create, 3 to update, 0 to delete. 4 unmanaged items.");
+    expect(io.out.at(-1)).toBe(
+      "Plan: 28 to create, 2 to update (6 fields), 1 reorder, 0 to delete. 4 unmanaged items.",
+    );
     expect(fake.writes).toEqual([]);
   });
 
