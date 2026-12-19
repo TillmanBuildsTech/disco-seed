@@ -296,6 +296,7 @@ function botReach(
   }
   return {
     userId,
+    roleIds: [...roleIds],
     highestPosition: highest?.position ?? 0,
     highestRoleName: highest?.name ?? EVERYONE,
     permissions,

@@ -525,6 +525,7 @@ export function describeChange(change: Change, desired?: ServerState): string {
     case "deleteRole":
       return `delete role ${change.name}`;
     case "deleteChannel":
-      return `delete ${change.channelKind === "category" ? "category" : "channel"} ${change.name}`;
+      if (change.channelKind === "category") return `delete category ${change.name}`;
+      return `delete ${channel(change.name, change.channelKind, null)}${change.parentName ? ` in ${change.parentName}` : ""}`;
   }
 }

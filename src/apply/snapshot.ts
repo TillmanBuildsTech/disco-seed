@@ -18,6 +18,8 @@ export interface SnapshotInput {
   cwd: string;
   /** The config about to be applied, for the header. */
   source?: string;
+  /** What is about to happen, for the header: "applying" (default) or "pruning". */
+  action?: string;
   now?: Date;
   keep?: number;
 }
@@ -62,7 +64,7 @@ export function writeSnapshot(input: SnapshotInput): Snapshot {
     explicit: true,
     header: [
       `Disco Seed snapshot of "${input.live.guild.name}" (${guildId})`,
-      `Taken ${iso}${input.source ? `, before applying ${input.source}` : ""}.`,
+      `Taken ${iso}${input.source ? `, before ${input.action ?? "applying"} ${input.source}` : ""}.`,
       `Restore with: disco-seed apply ${shown} --server ${guildId}`,
       `Raw API data: ${path.basename(jsonPath)} next to this file.`,
     ],

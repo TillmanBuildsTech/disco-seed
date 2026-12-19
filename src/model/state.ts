@@ -123,6 +123,8 @@ export const EVERYONE_KEY = roleKey(EVERYONE);
 /** What the bot can do on the live server, derived from its roles. */
 export interface BotReach {
   userId: string;
+  /** IDs of the bot's roles on this server (its managed role and any others it was given). */
+  roleIds: string[];
   /** Position of the bot's highest role; it can only manage roles strictly below this. */
   highestPosition: number;
   /** Name of that role, for messages. */

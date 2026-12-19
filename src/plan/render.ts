@@ -176,7 +176,7 @@ export class PlanRenderer {
       case "deleteChannel":
         return [
           c.red(
-            `  - ${ch.channelKind === "category" ? ch.name : this.channelLabel(ch.name, ch.channelKind, null)}`,
+            `  - ${ch.channelKind === "category" ? ch.name : `${this.channelLabel(ch.name, ch.channelKind, null)}${ch.parentName ? ` in ${ch.parentName}` : ""}`}`,
           ),
         ];
     }

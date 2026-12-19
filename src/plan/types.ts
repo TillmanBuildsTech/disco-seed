@@ -124,6 +124,8 @@ export interface DeleteChannel {
   id: string;
   name: string;
   channelKind: ChannelChangeKind;
+  /** Channels only: the name of the live category the channel is in, or null. For display. */
+  parentName?: string | null;
 }
 
 export type Change =
