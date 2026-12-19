@@ -62,7 +62,7 @@ const snapshotDir = (s: Setup) => path.join(s.dir, ".disco-seed", "snapshots", s
 async function plan(s: Setup, file = GAMING): Promise<string> {
   const io = memoryIO(s.dir);
   await runPlan(file, {}, io, deps(s));
-  return io.out.at(-1) ?? "";
+  return io.out.find((l) => /^(Plan: |No changes\.)/.test(l)) ?? "";
 }
 
 describe("disco-seed apply", () => {

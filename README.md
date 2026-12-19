@@ -129,7 +129,13 @@ Not in your config (left alone — review by hand, or remove with `disco-seed pr
   ! channel #general in Text Channels
 
 Plan: 28 to create, 2 to update (7 fields), 1 reorder, 0 to delete. 4 unmanaged items.
+
+Looks good? Apply it with:
+  disco-seed apply servers/my-server.yaml --server 123456789012345678
 ```
+
+The plan ends with the command to run next: `apply` when there are changes,
+or `prune` when the only differences are items not in your config.
 
 - `+` creates, `~` updates (with `field: before → after`; permissions are shown
   as names added `+` or removed `-`), `✗` is something the bot cannot do (fix it
