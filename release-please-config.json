@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "336a73c034313419bce818abe22e37596c34d24f",
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "package-name": "disco-seed",
+      "bump-minor-pre-major": true,
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": false
+    }
+  }
+}
