@@ -246,33 +246,27 @@ export interface PruneOption {
 
 /**
  * The options of the interactive picker: roles, then each category followed by its
- * channels (indented), then the channels outside candidate categories.
+ * channels, then the channels outside candidate categories.
  */
 export function pruneOptions(c: PruneCandidates): PruneOption[] {
   const options: PruneOption[] = [];
   for (const r of c.roles) options.push({ value: r.id, label: r.label });
   const nested = new Set<string>();
   for (const cat of c.categories) {
-    const names = cat.children.map((ch) => channelLabel(ch.name, ch.channelKind, null));
-    options.push({
-      value: cat.id,
-      label: cat.label,
-      ...(names.length > 0 ? { hint: `also deletes ${someNames(names)}` } : {}),
-    });
+    // The note lives in the label, not a hint: hints only show on the highlighted row,
+    // and the prompt echoes the picked labels joined by commas.
+    const count = cat.children.length;
+    const note = count > 0 ? ` (and its ${count === 1 ? "1 channel" : `${count} channels`})` : "";
+    options.push({ value: cat.id, label: `${cat.label}${note}` });
     for (const ch of cat.children) {
       nested.add(ch.id);
-      options.push({ value: ch.id, label: `  └ ${channelLabel(ch.name, ch.channelKind, null)}` });
+      options.push({ value: ch.id, label: channelLabel(ch.name, ch.channelKind, cat.name) });
     }
   }
   for (const ch of c.channels) {
     if (!nested.has(ch.id)) options.push({ value: ch.id, label: ch.label });
   }
   return options;
-}
-
-function someNames(names: string[]): string {
-  if (names.length <= 3) return names.join(", ");
-  return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
 }
 
 /**

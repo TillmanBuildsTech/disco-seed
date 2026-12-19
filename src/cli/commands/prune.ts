@@ -293,11 +293,9 @@ function printCandidates(candidates: PruneCandidates, io: CliIO): void {
   }
   if (candidateCount(candidates) > 0) {
     io.stdout("");
-    io.stdout(
-      c.dim(
-        "Deleting a category also deletes the channels listed under it. A channel can also be deleted on its own.",
-      ),
-    );
+    // Kept under 80 columns: a wrapped line throws off the picker's redraw in some terminals.
+    io.stdout(c.dim("Deleting a category also deletes its channels."));
+    io.stdout(c.dim("A channel can also be deleted on its own."));
   }
 }
 
