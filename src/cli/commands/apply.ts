@@ -209,7 +209,7 @@ export function lineProgress(io: CliIO): ApplyProgress {
   };
 }
 
-function spinnerProgress(): ApplyProgress {
+export function spinnerProgress(): ApplyProgress {
   const s = spinner();
   let phase: { label: string; count: number } | undefined;
   return {

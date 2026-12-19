@@ -4,10 +4,11 @@ import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import { findPackageRoot } from "../config/loader.ts";
 import { buildJsonSchema } from "../config/schema.ts";
-import { type ApplyDeps, type ApplyOptions, runApply } from "./commands/apply.ts";
+import { type ApplyOptions, runApply } from "./commands/apply.ts";
 import { type ExportOptions, runExport } from "./commands/export.ts";
 import { runInvite } from "./commands/invite.ts";
 import { type PlanOptions, runPlan } from "./commands/plan.ts";
+import { type PruneDeps, type PruneOptions, runPrune } from "./commands/prune.ts";
 import { runValidate } from "./commands/validate.ts";
 import { type CliIO, ExitCode, processIO } from "./io.ts";
 
@@ -37,7 +38,7 @@ export function runSchema(out: string, io: CliIO): number {
 }
 
 /** Dependencies tests can swap: config loading, the Discord client, the clock, prompts. */
-export type AppDeps = ApplyDeps;
+export type AppDeps = PruneDeps;
 
 export function createApp(io: CliIO = processIO(), deps: AppDeps = {}): Command {
   const program = new Command();
@@ -84,6 +85,24 @@ export function createApp(io: CliIO = processIO(), deps: AppDeps = {}): Command 
     .option("-v, --verbose", "list every permission in long permission changes")
     .action(async (file: string, options: ApplyOptions) => {
       process.exitCode = await runApply(file, options, io, deps);
+    });
+
+  program
+    .command("prune")
+    .description("delete roles, categories and channels that are not in your config (asks first)")
+    .argument("<file>", "path to the YAML config")
+    .option("-s, --server <id>", "server ID (default: DISCORD_GUILD_ID, or the bot's only server)")
+    .option("-y, --yes", "delete without asking; needs --all or --only")
+    .option("--all", "delete every item prune lists")
+    .option(
+      "--only <name>",
+      "delete this item (role:Name, category:Name, channel:Category/name, or a unique name); repeatable",
+      (value: string, previous: string[] = []) => [...previous, value],
+    )
+    .option("--no-snapshot", "do not save the server to .disco-seed/snapshots first")
+    .option("-v, --verbose", "also show the other changes your config has pending")
+    .action(async (file: string, options: PruneOptions) => {
+      process.exitCode = await runPrune(file, options, io, deps);
     });
 
   program

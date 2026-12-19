@@ -82,6 +82,7 @@ describe("createApp", () => {
       "schema",
       "plan",
       "apply",
+      "prune",
       "export",
       "invite",
     ]);
